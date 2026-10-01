@@ -1,13 +1,12 @@
 import { useEffect, useState } from 'react';
-import { NavLink, Outlet, useLocation } from 'react-router-dom';
+import { Outlet, useLocation } from 'react-router-dom';
+import Header from './Header';
 import { getUser } from '../auth';
-
-function linkClass({ isActive }) {
-  return isActive ? 'nav-link active' : 'nav-link';
-}
+import { usePreferences } from '../context/PreferencesContext';
 
 export default function Layout() {
   const location = useLocation();
+  const { t } = usePreferences();
   const [user, setUser] = useState(getUser);
 
   useEffect(() => {
@@ -18,18 +17,7 @@ export default function Layout() {
 
   return (
     <div className="app">
-      <header className="site-header">
-        <NavLink to="/" className="logo" end>MedConnect</NavLink>
-        <nav className="nav">
-          <NavLink to="/" end className={linkClass}>Главная</NavLink>
-          <NavLink to="/catalog" className={linkClass}>Каталог</NavLink>
-          <NavLink to="/about" className={linkClass}>О проекте</NavLink>
-          {user
-            ? <NavLink to="/dashboard" className={linkClass}>Кабинет</NavLink>
-            : <NavLink to="/login" className={linkClass}>Вход</NavLink>}
-        </nav>
-        <span className="who">{user ? user.name : 'Гость'}</span>
-      </header>
+      <Header userName={user?.name || t.guest} />
       <p className="crumb">{location.pathname}</p>
       <main>
         <Outlet />

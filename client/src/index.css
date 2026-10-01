@@ -7,9 +7,23 @@
   --accent: #0e6b67;
   --accent-ink: #f7fffd;
   --warm: #b5523a;
+  --panel: #f7f3eb;
   --shadow: 0 16px 40px rgba(48, 38, 22, 0.06);
   --serif: "Iowan Old Style", Palatino, "Palatino Linotype", Georgia, serif;
   --sans: "Segoe UI", Candara, sans-serif;
+}
+
+:root[data-theme="dark"] {
+  --bg: #121816;
+  --ink: #e7f0ec;
+  --muted: #a8b7b0;
+  --card: #1c2623;
+  --line: #2e3d38;
+  --accent: #3dbeb4;
+  --accent-ink: #08211f;
+  --warm: #e07a62;
+  --panel: #24302c;
+  --shadow: 0 16px 40px rgba(0, 0, 0, 0.28);
 }
 
 * { box-sizing: border-box; }
@@ -34,6 +48,7 @@ a { color: var(--accent); }
   display: flex;
   align-items: center;
   gap: 28px;
+  flex-wrap: wrap;
   max-width: 1080px;
   margin: 0 auto;
   padding: 22px 24px 8px;
@@ -142,7 +157,7 @@ h2 {
   margin: 18px 0;
 }
 
-.facts div { background: #f7f3eb; border-radius: 12px; padding: 12px 14px; }
+.facts div { background: var(--panel); border-radius: 12px; padding: 12px 14px; }
 .facts dt { color: var(--muted); font-size: 0.82rem; }
 .facts dd { margin: 4px 0 0; font-family: var(--serif); font-size: 1.25rem; color: var(--ink); }
 
@@ -152,7 +167,7 @@ label, .sort { display: grid; gap: 6px; font-size: 0.92rem; color: var(--muted);
 input, select {
   font: inherit;
   color: var(--ink);
-  background: #fff;
+  background: var(--card);
   border: 1px solid var(--line);
   border-radius: 10px;
   padding: 10px 12px;
@@ -189,6 +204,54 @@ input, select {
   color: var(--muted);
   font-size: 0.88rem;
 }
+
+.prefs { display: flex; align-items: center; gap: 8px; }
+.lang { display: grid; gap: 2px; font-size: 0.75rem; }
+.lang select { padding: 6px 8px; }
+.count {
+  min-width: 1.6rem;
+  height: 1.6rem;
+  border-radius: 999px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--warm);
+  color: white;
+  font-size: 0.82rem;
+}
+.avatar { display: inline-flex; align-items: center; gap: 8px; color: var(--ink); }
+.avatar-mark {
+  width: 2rem;
+  height: 2rem;
+  border-radius: 999px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--accent);
+  color: var(--accent-ink);
+  font-family: var(--serif);
+}
+.drill { margin: 16px 0; }
+.tree {
+  background: var(--panel);
+  border-radius: 12px;
+  padding: 12px 14px;
+  overflow: auto;
+  color: var(--ink);
+}
+.appointments { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.appointments li {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  justify-content: space-between;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 12px;
+}
+.appointments li div { display: grid; }
+.appointments li span, .total { color: var(--muted); }
+.appointments input { width: 4.5rem; }
 
 @media (max-width: 800px) {
   .cards, .facts { grid-template-columns: 1fr; }

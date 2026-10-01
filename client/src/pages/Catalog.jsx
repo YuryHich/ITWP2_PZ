@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { getJson } from '../api';
+import { usePreferences } from '../context/PreferencesContext';
+import { addItem, useAppointmentsDispatch, useAppointmentsState } from '../context/AppointmentsContext';
 
 const SORTS = [
   { value: 'fullName', label: 'по имени' },
@@ -13,6 +15,9 @@ export default function Catalog() {
   const sort = SORTS.some((item) => item.value === params.get('sort')) ? params.get('sort') : 'fullName';
   const [doctors, setDoctors] = useState([]);
   const [error, setError] = useState('');
+  const dispatch = useAppointmentsDispatch();
+  const { items } = useAppointmentsState();
+  const { t } = usePreferences();
 
   useEffect(() => {
     let ignore = false;
@@ -28,7 +33,7 @@ export default function Catalog() {
       <div className="section-head">
         <div>
           <p className="eyebrow">Каталог</p>
-          <h1>Врачи</h1>
+          <h1>{t.doctors}</h1>
         </div>
         <label className="sort">
           Порядок
@@ -48,7 +53,12 @@ export default function Catalog() {
             <h2>{doctor.fullName}</h2>
             <p>{doctor.about}</p>
             <p className="meta">{doctor.pricePerHour} BYN / час · рейтинг {Number(doctor.rating).toFixed(1)}</p>
-            <Link to={`/catalog/${doctor.id}`}>Подробнее</Link>
+            <p className="actions">
+              <Link to={`/catalog/${doctor.id}`}>Подробнее</Link>
+              <button className="btn" type="button" onClick={() => dispatch(addItem(doctor))}>
+                {items.some((item) => item.doctorId === doctor.id) ? t.booked : t.book}
+              </button>
+            </p>
           </article>
         ))}
       </div>

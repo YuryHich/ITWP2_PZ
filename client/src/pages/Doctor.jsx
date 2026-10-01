@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react';
 import { Link, Navigate, useNavigate, useParams } from 'react-router-dom';
 import { getJson } from '../api';
+import { usePreferences } from '../context/PreferencesContext';
+import { addItem, useAppointmentsDispatch, useAppointmentsState } from '../context/AppointmentsContext';
 
 export default function Doctor() {
   const { id } = useParams();
@@ -8,6 +10,10 @@ export default function Doctor() {
   const [doctor, setDoctor] = useState(null);
   const [missing, setMissing] = useState(false);
   const [error, setError] = useState('');
+  const dispatch = useAppointmentsDispatch();
+  const { items } = useAppointmentsState();
+  const { t } = usePreferences();
+  const booked = doctor ? items.some((item) => item.doctorId === doctor.id) : false;
 
   useEffect(() => {
     let ignore = false;
@@ -44,7 +50,12 @@ export default function Doctor() {
             <div><dt>Рейтинг</dt><dd>{Number(doctor.rating).toFixed(1)}</dd></div>
             <div><dt>Номер</dt><dd>{doctor.id}</dd></div>
           </dl>
-          <p><Link to="/catalog">Ко всем врачам</Link></p>
+          <p className="actions">
+            <button className="btn" type="button" onClick={() => dispatch(addItem(doctor))}>
+              {booked ? t.booked : t.book}
+            </button>
+            <Link to="/catalog">Ко всем врачам</Link>
+          </p>
         </>
       )}
     </article>
