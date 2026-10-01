@@ -15,7 +15,12 @@ router.get('/', (req, res) => {
 router.get('/item/:id', (req, res, next) => {
   const doctor = store.findDoctor(req.params.id);
   if (!doctor) return next();
-  res.render('item', { title: doctor.fullName, doctor });
+  res.render('item', {
+    title: doctor.fullName,
+    doctor,
+    consultations: store.consultationsOf(doctor.id),
+    reviews: store.reviewsOf(doctor.id),
+  });
 });
 
 router.get('/add', requireAuth, (req, res) => {

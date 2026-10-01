@@ -135,6 +135,15 @@ h1 {
 
 .detail { max-width: 760px; }
 
+.detail h2 {
+  font-family: var(--serif);
+  font-size: 1.45rem;
+  margin: 26px 0 8px;
+}
+
+.related { margin: 0; padding-left: 18px; }
+.related li { margin: 8px 0; }
+
 .facts {
   display: grid;
   grid-template-columns: repeat(4, 1fr);

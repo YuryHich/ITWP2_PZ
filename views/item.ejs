@@ -22,6 +22,33 @@
       <dd><%= doctor.id %></dd>
     </div>
   </dl>
+  <h2>Консультации</h2>
+  <% if (!consultations.length) { %>
+    <p class="hint">Записей пока нет.</p>
+  <% } else { %>
+    <ul class="related">
+      <% consultations.forEach(function (item) { %>
+        <li>
+          <%= item.date %>, <%= item.startTime %>–<%= item.endTime %>
+          · <%= item.patientName %>
+          · <%= consultationFormat[item.format] %>
+          · <%= consultationStatus[item.status] %>
+        </li>
+      <% }) %>
+    </ul>
+  <% } %>
+
+  <h2>Отзывы</h2>
+  <% if (!reviews.length) { %>
+    <p class="hint">Отзывов пока нет.</p>
+  <% } else { %>
+    <ul class="related">
+      <% reviews.forEach(function (item) { %>
+        <li><strong><%= item.author %></strong> · <%= item.rating %>/5<br><%= item.comment %></li>
+      <% }) %>
+    </ul>
+  <% } %>
+
   <p><a class="btn" href="/">Ко всем врачам</a></p>
 </article>
 
