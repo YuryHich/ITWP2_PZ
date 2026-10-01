@@ -1,0 +1,57 @@
+import { useEffect, useState } from 'react';
+import { Link, useSearchParams } from 'react-router-dom';
+import { getJson } from '../api';
+
+const SORTS = [
+  { value: 'fullName', label: 'по имени' },
+  { value: 'pricePerHour', label: 'по цене' },
+  { value: 'rating', label: 'по рейтингу' },
+];
+
+export default function Catalog() {
+  const [params, setParams] = useSearchParams();
+  const sort = SORTS.some((item) => item.value === params.get('sort')) ? params.get('sort') : 'fullName';
+  const [doctors, setDoctors] = useState([]);
+  const [error, setError] = useState('');
+
+  useEffect(() => {
+    let ignore = false;
+    setError('');
+    getJson(`/api/doctors?sort=${sort}&order=asc&limit=50`)
+      .then((body) => { if (!ignore) setDoctors(body.data); })
+      .catch((err) => { if (!ignore) setError(err.message); });
+    return () => { ignore = true; };
+  }, [sort]);
+
+  return (
+    <section>
+      <div className="section-head">
+        <div>
+          <p className="eyebrow">Каталог</p>
+          <h1>Врачи</h1>
+        </div>
+        <label className="sort">
+          Порядок
+          <select
+            value={sort}
+            onChange={(event) => setParams({ sort: event.target.value })}
+          >
+            {SORTS.map((item) => <option key={item.value} value={item.value}>{item.label}</option>)}
+          </select>
+        </label>
+      </div>
+      {error && <p className="errors">{error}. Запустите сервер: npm run dev в корне проекта.</p>}
+      <div className="cards">
+        {doctors.map((doctor) => (
+          <article className="card" key={doctor.id}>
+            <p className="eyebrow">{doctor.specialty}</p>
+            <h2>{doctor.fullName}</h2>
+            <p>{doctor.about}</p>
+            <p className="meta">{doctor.pricePerHour} BYN / час · рейтинг {Number(doctor.rating).toFixed(1)}</p>
+            <Link to={`/catalog/${doctor.id}`}>Подробнее</Link>
+          </article>
+        ))}
+      </div>
+    </section>
+  );
+}

@@ -5,7 +5,8 @@
   "main": "server.js",
   "scripts": {
     "start": "node server.js",
-    "dev": "node server.js"
+    "dev": "node server.js",
+    "client": "npm run dev --prefix client"
   },
   "dependencies": {
     "ejs": "^3.1.10",
