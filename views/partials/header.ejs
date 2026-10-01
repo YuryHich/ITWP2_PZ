@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title><%= title %> · MedConnect</title>
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <header class="site-header">
+    <a class="logo" href="/">MedConnect</a>
+    <nav class="nav">
+      <a class="<%= path === '/' ? 'active' : '' %>" href="/">Врачи</a>
+      <a class="<%= path === '/add' ? 'active' : '' %>" href="/add">Новая карточка</a>
+    </nav>
+    <div class="userbox">
+      <% if (user.role === 'guest') { %>
+        <span class="who">Гость</span>
+        <a class="btn" href="/login">Войти</a>
+      <% } else { %>
+        <span class="who"><%= user.name %></span>
+        <a class="btn btn-ghost" href="/logout">Выйти</a>
+      <% } %>
+    </div>
+  </header>
+  <main>

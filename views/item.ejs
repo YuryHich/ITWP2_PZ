@@ -1,0 +1,28 @@
+<%- include('partials/header') %>
+
+<article class="card detail">
+  <p class="eyebrow"><%= doctor.specialty %></p>
+  <h1><%= doctor.fullName %></h1>
+  <p class="lead"><%= doctor.about %></p>
+  <dl class="facts">
+    <div>
+      <dt>Стаж</dt>
+      <dd><%= doctor.experienceYears %> лет</dd>
+    </div>
+    <div>
+      <dt>Стоимость часа</dt>
+      <dd><%= formatPrice(doctor.pricePerHour) %></dd>
+    </div>
+    <div>
+      <dt>Рейтинг</dt>
+      <dd><%= formatRating(doctor.rating) %></dd>
+    </div>
+    <div>
+      <dt>Идентификатор</dt>
+      <dd><%= doctor.id %></dd>
+    </div>
+  </dl>
+  <p><a class="btn" href="/">Ко всем врачам</a></p>
+</article>
+
+<%- include('partials/footer') %>

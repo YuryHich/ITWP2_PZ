@@ -1,0 +1,43 @@
+<%- include('partials/header') %>
+
+<section class="card form-card">
+  <p class="eyebrow">Только для вошедшего пользователя</p>
+  <h1>Новая карточка врача</h1>
+  <p class="lead">После отправки запись попадёт в массив на сервере и появится в общем списке.</p>
+
+  <% if (errors.length) { %>
+    <ul class="errors">
+      <% errors.forEach(function (error) { %>
+        <li><%= error %></li>
+      <% }) %>
+    </ul>
+  <% } %>
+
+  <form method="post" action="/add">
+    <label>
+      ФИО
+      <input name="fullName" required value="<%= form.fullName || '' %>">
+    </label>
+    <label>
+      Специализация
+      <input name="specialty" required value="<%= form.specialty || '' %>">
+    </label>
+    <div class="split">
+      <label>
+        Стаж, лет
+        <input name="experienceYears" type="number" min="0" required value="<%= form.experienceYears || '' %>">
+      </label>
+      <label>
+        Стоимость часа, BYN
+        <input name="pricePerHour" type="number" min="0" step="1" required value="<%= form.pricePerHour || '' %>">
+      </label>
+    </div>
+    <label>
+      О враче
+      <textarea name="about" rows="4"><%= form.about || '' %></textarea>
+    </label>
+    <button class="btn" type="submit">Добавить</button>
+  </form>
+</section>
+
+<%- include('partials/footer') %>

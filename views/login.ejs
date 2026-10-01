@@ -1,0 +1,18 @@
+<%- include('partials/header') %>
+
+<section class="card form-card">
+  <p class="eyebrow">Имитация входа</p>
+  <h1>Вход в MedConnect</h1>
+  <% if (user.role === 'guest') { %>
+    <p class="lead">Настоящей базы пользователей нет. Сервер считает вас пациентом, если в адресе есть параметр <code>auth=1</code> или если вы отправили эту форму: в обоих случаях ставится cookie <code>mc_auth</code>.</p>
+    <form method="post" action="/login">
+      <button class="btn" type="submit">Войти как Анна Соколова</button>
+    </form>
+    <p class="hint">Тот же эффект даёт прямая ссылка <a href="/?auth=1">/?auth=1</a>. Без параметра и без cookie в шапке остаётся «Гость», а форма добавления карточки перенаправляет сюда.</p>
+  <% } else { %>
+    <p class="lead">Вы вошли как <%= user.name %>. Форма новой карточки доступна.</p>
+    <p><a class="btn" href="/add">Добавить врача</a></p>
+  <% } %>
+</section>
+
+<%- include('partials/footer') %>

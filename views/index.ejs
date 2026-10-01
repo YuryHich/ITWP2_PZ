@@ -1,0 +1,38 @@
+<%- include('partials/header') %>
+
+<section class="hero">
+  <p class="eyebrow">Платформа консультаций</p>
+  <h1>Врачи, к которым можно обратиться онлайн</h1>
+  <p class="lead">Карточки хранятся в памяти сервера. Откройте профиль или добавьте нового специалиста — страница соберётся из шаблона, а не из готового HTML.</p>
+</section>
+
+<% if (doctors.length === 0) { %>
+  <p class="empty">Список пуст. Добавьте первую карточку.</p>
+<% } else { %>
+  <table class="grid">
+    <thead>
+      <tr>
+        <th>Врач</th>
+        <th>Специализация</th>
+        <th>Стаж</th>
+        <th>Час приёма</th>
+        <th>Рейтинг</th>
+        <th></th>
+      </tr>
+    </thead>
+    <tbody>
+      <% doctors.forEach(function (doctor) { %>
+        <tr>
+          <td><%= doctor.fullName %></td>
+          <td><%= doctor.specialty %></td>
+          <td><%= doctor.experienceYears %> лет</td>
+          <td><%= formatPrice(doctor.pricePerHour) %></td>
+          <td><%= formatRating(doctor.rating) %></td>
+          <td><a href="/item/<%= doctor.id %>">Карточка</a></td>
+        </tr>
+      <% }) %>
+    </tbody>
+  </table>
+<% } %>
+
+<%- include('partials/footer') %>
