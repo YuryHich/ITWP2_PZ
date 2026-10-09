@@ -6,6 +6,8 @@
  */
 
 const { wantsJson, shortUrl } = require('./httpError');
+const { writeError } = require('../lib/fileLog');
+const { getValidation } = require('../config/loadValidation');
 
 const TITLES = {
   400: 'Некорректный запрос',
@@ -63,6 +65,10 @@ function viewFor(status) {
 }
 
 function notFound(req, res) {
+  res.locals.user = res.locals.user || { name: 'Гость', role: 'guest' };
+  res.locals.path = res.locals.path || '';
+  res.locals.notices = res.locals.notices || [];
+  res.locals.limits = res.locals.limits || getValidation();
   const status = 404;
   const payload = {
     title: TITLES[404],
@@ -83,15 +89,16 @@ function notFound(req, res) {
 function errorHandler(err, req, res, next) {
   const statusForLog = normalizeStatus(err);
   if (statusForLog >= 500) {
-    console.error(`[${new Date().toISOString()}] ${err && (err.stack || err.message) || err}`);
+    writeError(`[${new Date().toISOString()}] ${err && (err.stack || err.message) || err}`);
   } else {
-    console.error(`[${new Date().toISOString()}] ${statusForLog} ${err && err.message}`);
+    writeError(`[${new Date().toISOString()}] ${statusForLog} ${err && err.message}`);
   }
   if (res.headersSent) return next(err);
 
   res.locals.user = res.locals.user || { name: 'Гость', role: 'guest' };
   res.locals.path = res.locals.path || '';
   res.locals.notices = res.locals.notices || [];
+  res.locals.limits = res.locals.limits || getValidation();
 
   const status = normalizeStatus(err);
   const message = publicMessage(err, status);
@@ -120,7 +127,7 @@ function errorHandler(err, req, res, next) {
 
   res.status(status).render(view, payload, (renderErr, html) => {
     if (renderErr) {
-      console.error(`[${new Date().toISOString()}] render failed`, renderErr);
+      writeError(`[${new Date().toISOString()}] render failed ${renderErr && renderErr.stack}`);
       if (!res.headersSent) {
         res.status(500).type('text/plain; charset=utf-8').send('Внутренняя ошибка сервера');
       }

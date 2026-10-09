@@ -5,10 +5,14 @@ const poweredBy = require('./middleware/poweredBy');
 const { attachUser } = require('./middleware/auth');
 const { notFound, errorHandler } = require('./middleware/errors');
 const { neverCrash } = require('./middleware/httpError');
+const { getValidation } = require('./config/loadValidation');
+const { writeLog } = require('./lib/fileLog');
 const pages = require('./routes/pages');
 
 const app = express();
 const PORT = process.env.PORT || 3000;
+const limits = getValidation();
+const bodyLimit = `${limits.BODY_LIMIT_KB}kb`;
 
 app.set('view engine', 'ejs');
 app.set('views', path.join(__dirname, 'views'));
@@ -44,15 +48,19 @@ app.use(express.static(path.join(__dirname, 'public'), {
 }));
 app.use(express.urlencoded({
   extended: false,
-  limit: '32kb',
-  parameterLimit: 32,
+  limit: bodyLimit,
+  parameterLimit: limits.PARAMETER_LIMIT,
 }));
 app.use(express.json({
-  limit: '32kb',
+  limit: bodyLimit,
   strict: true,
 }));
 app.use((req, res, next) => {
   if (req.body == null) req.body = {};
+  next();
+});
+app.use((req, res, next) => {
+  res.locals.limits = getValidation();
   next();
 });
 app.use(neverCrash(attachUser));
@@ -63,7 +71,7 @@ app.use(errorHandler);
 
 if (require.main === module) {
   app.listen(PORT, () => {
-    console.log(`MedConnect слушает http://localhost:${PORT}`);
+    writeLog(`MedConnect слушает http://localhost:${PORT}`);
   });
 }
 

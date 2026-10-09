@@ -1,0 +1,25 @@
+# Числовые лимиты MedConnect. Меняйте цифры без правки кода.
+# Строки с # — комментарии. Формат: КЛЮЧ=число
+
+# Карточки врачей
+MAX_DOCTORS=80
+MAX_FULL_NAME=120
+MAX_SPECIALTY=80
+MAX_ABOUT=2000
+MIN_EXPERIENCE=0
+MAX_EXPERIENCE=70
+MIN_PRICE=0
+MAX_PRICE=10000
+
+# Тело запроса и защита
+BODY_LIMIT_KB=32
+PARAMETER_LIMIT=32
+FIELD_SLICE_MAX=20000
+RATE_LIMIT_WINDOW_MS=20000
+RATE_LIMIT_MAX=25
+COOKIE_MAX=4096
+
+# Логи и URL
+LOG_URL_MAX=300
+SHORT_URL_MAX=180
+MAX_ID=999999999

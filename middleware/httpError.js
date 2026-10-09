@@ -1,3 +1,5 @@
+const { getValidation } = require('../config/loadValidation');
+
 class HttpError extends Error {
   constructor(status, message, extra = {}) {
     super(message);
@@ -63,7 +65,8 @@ function neverCrash(middleware) {
 
 function shortUrl(url) {
   const value = String(url || '');
-  return value.length > 180 ? `${value.slice(0, 180)}…` : value;
+  const max = getValidation().SHORT_URL_MAX;
+  return value.length > max ? `${value.slice(0, max)}…` : value;
 }
 
 module.exports = { HttpError, wantsJson, neverCrash, shortUrl };

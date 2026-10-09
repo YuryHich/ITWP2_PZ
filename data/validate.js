@@ -1,16 +1,10 @@
 /**
  * Проверки ввода для карточки врача.
  * Клиентские подсказки можно обойти — окончательное решение всегда здесь.
+ * Цифровые лимиты читаются из config/validation.txt.
  */
 
-const MAX_DOCTORS = 80;
-const MAX_FULL_NAME = 120;
-const MAX_SPECIALTY = 80;
-const MAX_ABOUT = 2000;
-const MIN_EXPERIENCE = 0;
-const MAX_EXPERIENCE = 70;
-const MIN_PRICE = 0;
-const MAX_PRICE = 10000;
+const { getValidation } = require('../config/loadValidation');
 
 const ALLOWED_FIELDS = Object.freeze([
   'fullName',
@@ -72,14 +66,15 @@ function checkTextSafety(value, label) {
 }
 
 function parseDoctorId(raw) {
-  if (typeof raw === 'number' && Number.isInteger(raw) && raw >= 1 && raw <= 999999999) {
+  const { MAX_ID } = getValidation();
+  if (typeof raw === 'number' && Number.isInteger(raw) && raw >= 1 && raw <= MAX_ID) {
     return raw;
   }
   if (typeof raw !== 'string') return null;
   const value = raw.trim();
   if (!/^[1-9]\d{0,8}$/.test(value)) return null;
   const id = Number(value);
-  if (!Number.isSafeInteger(id) || id < 1) return null;
+  if (!Number.isSafeInteger(id) || id < 1 || id > MAX_ID) return null;
   return id;
 }
 
@@ -125,6 +120,7 @@ function parsePrice(raw) {
   if (!Number.isFinite(value)) {
     return { error: 'Стоимость часа должна быть обычным числом' };
   }
+  const { MIN_PRICE, MAX_PRICE } = getValidation();
   if (value < MIN_PRICE || value > MAX_PRICE) {
     return { error: `Стоимость часа должна быть от ${MIN_PRICE} до ${MAX_PRICE} BYN` };
   }
@@ -137,6 +133,7 @@ function parseFullName(raw) {
   if (shapeError) return { error: shapeError };
   const value = collapseSpaces(asText(raw));
   if (!value) return { error: 'Укажите ФИО врача' };
+  const { MAX_FULL_NAME } = getValidation();
   if (value.length > MAX_FULL_NAME) {
     return { error: `ФИО не длиннее ${MAX_FULL_NAME} символов` };
   }
@@ -158,6 +155,7 @@ function parseSpecialty(raw) {
   const value = collapseSpaces(asText(raw));
   if (!value) return { error: 'Укажите специализацию' };
   if (value.length < 2) return { error: 'Специализация слишком короткая' };
+  const { MAX_SPECIALTY } = getValidation();
   if (value.length > MAX_SPECIALTY) {
     return { error: `Специализация не длиннее ${MAX_SPECIALTY} символов` };
   }
@@ -179,6 +177,7 @@ function parseAbout(raw) {
   if (shapeError) return { error: shapeError };
   const value = asText(raw).trim();
   if (!value) return { value: '' };
+  const { MAX_ABOUT } = getValidation();
   if (value.length > MAX_ABOUT) {
     return { error: `Описание не длиннее ${MAX_ABOUT} символов` };
   }
@@ -215,7 +214,13 @@ function validateDoctorInput(input) {
 
   const fullName = parseFullName(input.fullName);
   const specialty = parseSpecialty(input.specialty);
-  const experienceYears = parseWholeNumber(input.experienceYears, 'стаж', MIN_EXPERIENCE, MAX_EXPERIENCE);
+  const limits = getValidation();
+  const experienceYears = parseWholeNumber(
+    input.experienceYears,
+    'стаж',
+    limits.MIN_EXPERIENCE,
+    limits.MAX_EXPERIENCE,
+  );
   const pricePerHour = parsePrice(input.pricePerHour);
   const about = parseAbout(input.about);
 
@@ -248,14 +253,7 @@ function validateDoctorInput(input) {
 }
 
 module.exports = {
-  MAX_DOCTORS,
-  MAX_FULL_NAME,
-  MAX_SPECIALTY,
-  MAX_ABOUT,
-  MIN_EXPERIENCE,
-  MAX_EXPERIENCE,
-  MIN_PRICE,
-  MAX_PRICE,
+  getValidation,
   ALLOWED_FIELDS,
   parseDoctorId,
   formSnapshot,

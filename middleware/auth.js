@@ -6,6 +6,7 @@
  */
 
 const { HttpError } = require('./httpError');
+const { getValidation } = require('../config/loadValidation');
 
 const AUTH_COOKIE = 'mc_auth=1; Path=/; HttpOnly; SameSite=Lax';
 const CLEAR_COOKIE = 'mc_auth=; Path=/; HttpOnly; Max-Age=0; SameSite=Lax';
@@ -21,7 +22,7 @@ function safeDecode(value) {
 function readCookie(req, name) {
   const header = req.headers.cookie;
   if (!header || typeof header !== 'string') return null;
-  if (header.length > 4096) return null;
+  if (header.length > getValidation().COOKIE_MAX) return null;
 
   for (const part of header.split(';')) {
     const trimmed = part.trim();

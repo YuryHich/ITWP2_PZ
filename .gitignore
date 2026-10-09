@@ -4,3 +4,7 @@ client/dist/
 .env
 *.log
 .DS_Store
+data/store.json
+data/*.tmp
+logs/*
+!logs/.gitkeep

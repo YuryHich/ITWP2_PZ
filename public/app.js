@@ -49,8 +49,21 @@
     document.body.classList.remove('modal-open');
   }
 
+  function readLimit(form, name, fallback) {
+    var raw = form.getAttribute(name);
+    var value = Number(raw);
+    return Number.isFinite(value) ? value : fallback;
+  }
+
   function validateDoctorForm(form) {
     var errors = [];
+    var maxName = readLimit(form, 'data-max-full-name', 120);
+    var maxSpecialty = readLimit(form, 'data-max-specialty', 80);
+    var maxAbout = readLimit(form, 'data-max-about', 2000);
+    var minExp = readLimit(form, 'data-min-experience', 0);
+    var maxExp = readLimit(form, 'data-max-experience', 70);
+    var minPrice = readLimit(form, 'data-min-price', 0);
+    var maxPrice = readLimit(form, 'data-max-price', 10000);
     var fullName = collapseSpaces(form.fullName && form.fullName.value);
     var specialty = collapseSpaces(form.specialty && form.specialty.value);
     var experience = String((form.experienceYears && form.experienceYears.value) || '').trim();
@@ -58,12 +71,14 @@
     var about = String((form.about && form.about.value) || '').trim();
 
     if (!fullName) errors.push('Укажите ФИО врача');
+    else if (fullName.length > maxName) errors.push('ФИО не длиннее ' + maxName + ' символов');
     else if (HTML_META_RE.test(fullName) || URL_RE.test(fullName)) errors.push('ФИО содержит недопустимые символы');
     else if (letterCount(fullName) < 3 || !NAME_RE.test(fullName)) {
       errors.push('ФИО: имя и фамилия буквами, можно отчество, дефис, точку и апостроф');
     }
 
     if (!specialty) errors.push('Укажите специализацию');
+    else if (specialty.length > maxSpecialty) errors.push('Специализация не длиннее ' + maxSpecialty + ' символов');
     else if (HTML_META_RE.test(specialty) || URL_RE.test(specialty)) errors.push('Специализация содержит недопустимые символы');
     else if (specialty.length < 2 || !SPECIALTY_RE.test(specialty)) {
       errors.push('Специализация: буквы, цифры, пробел и дефис');
@@ -74,22 +89,22 @@
     else if (!INTEGER_RE.test(experience)) errors.push('Стаж должен быть целым числом без ведущих нулей');
     else {
       var years = Number(experience);
-      if (years < 0 || years > 70) errors.push('Стаж должен быть от 0 до 70 лет');
+      if (years < minExp || years > maxExp) errors.push('Стаж должен быть от ' + minExp + ' до ' + maxExp + ' лет');
     }
 
     if (!price) errors.push('Укажите стоимость часа');
     else if (!PRICE_RE.test(price)) errors.push('Стоимость часа должна быть числом, не больше двух знаков в копейках');
     else {
       var amount = Number(price.replace(',', '.'));
-      if (!isFinite(amount) || amount < 0 || amount > 10000) {
-        errors.push('Стоимость часа должна быть от 0 до 10000 BYN');
+      if (!isFinite(amount) || amount < minPrice || amount > maxPrice) {
+        errors.push('Стоимость часа должна быть от ' + minPrice + ' до ' + maxPrice + ' BYN');
       }
     }
 
     if (HTML_META_RE.test(about) || URL_RE.test(about)) {
       errors.push('Описание не должно содержать ссылки или символы < и >');
     }
-    if (about.length > 2000) errors.push('Описание не длиннее 2000 символов');
+    if (about.length > maxAbout) errors.push('Описание не длиннее ' + maxAbout + ' символов');
 
     return errors;
   }

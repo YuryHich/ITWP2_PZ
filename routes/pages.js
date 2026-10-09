@@ -1,6 +1,6 @@
 const express = require('express');
 const store = require('../data/store');
-const { formSnapshot, isPlainObject } = require('../data/validate');
+const { formSnapshot, isPlainObject, getValidation } = require('../data/validate');
 const { requireAuth, login, logout } = require('../middleware/auth');
 const trimBody = require('../middleware/trimBody');
 const createRateLimit = require('../middleware/rateLimit');
@@ -8,8 +8,6 @@ const { HttpError, wantsJson, neverCrash } = require('../middleware/httpError');
 
 const router = express.Router();
 const addRateLimit = createRateLimit({
-  windowMs: 20 * 1000,
-  max: 25,
   message: 'Слишком много попыток добавить карточку подряд. Подождите несколько секунд.',
 });
 
@@ -56,6 +54,11 @@ router.get('/', neverCrash((req, res) => {
     doctors: store.listDoctors(),
   });
 }));
+router.get('/config/validation', neverCrash((req, res) => {
+  res.json(getValidation());
+}));
+router.all('/config/validation', methodNotAllowed(['GET', 'HEAD']));
+
 router.all('/', methodNotAllowed(['GET', 'HEAD']));
 
 router.get('/item/:id', neverCrash((req, res, next) => {
@@ -68,7 +71,7 @@ router.get('/item/:id', neverCrash((req, res, next) => {
   const doctor = store.findDoctor(id);
   if (!doctor) {
     return next(HttpError.notFound(
-      'Карточка врача с таким идентификатором не найдена. Возможно, её ещё не создавали или сервер перезапускали.',
+      'Карточка врача с таким идентификатором не найдена. Возможно, её ещё не создавали.',
     ));
   }
   res.render('item', { title: doctor.fullName, doctor });

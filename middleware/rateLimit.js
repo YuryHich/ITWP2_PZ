@@ -1,9 +1,11 @@
 const { HttpError } = require('./httpError');
+const { getValidation } = require('../config/loadValidation');
 
-function createRateLimit({ windowMs, max, message }) {
+function createRateLimit({ message }) {
   const hits = new Map();
 
   return function rateLimit(req, res, next) {
+    const { RATE_LIMIT_WINDOW_MS: windowMs, RATE_LIMIT_MAX: max } = getValidation();
     const now = Date.now();
     const ip = req.ip || (req.socket && req.socket.remoteAddress) || 'unknown';
     const recent = (hits.get(ip) || []).filter((stamp) => now - stamp < windowMs);

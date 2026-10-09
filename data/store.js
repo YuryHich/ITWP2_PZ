@@ -1,55 +1,69 @@
 /**
- * Временное хранилище врачей в памяти процесса.
- * Базы данных нет: массив живёт, пока запущен сервер.
+ * Список врачей живёт в памяти и дублируется в data/store.json,
+ * чтобы перезапуск сервера не стирал добавленные карточки.
+ * Если файла ещё нет, он копируется из data/seed.json.
  */
 
+const fs = require('fs');
+const path = require('path');
 const {
-  MAX_DOCTORS,
+  getValidation,
   parseDoctorId,
   formSnapshot,
   validateDoctorInput,
 } = require('./validate');
+const { writeError } = require('../lib/fileLog');
 
-const doctors = [
-  {
-    id: 1,
-    fullName: 'Анна Ковалевская',
-    specialty: 'Кардиолог',
-    experienceYears: 12,
-    pricePerHour: 80,
-    rating: 4.8,
-    about: 'Ведёт приём по результатам ЭКГ и суточного мониторирования. На консультации разбирает симптомы, а не только цифры в заключении.',
-  },
-  {
-    id: 2,
-    fullName: 'Павел Гриневич',
-    specialty: 'Невролог',
-    experienceYears: 9,
-    pricePerHour: 70,
-    rating: 4.6,
-    about: 'Консультирует по головной боли, нарушению сна и боли в спине. Объясняет, когда достаточно режима, а когда нужно очное обследование.',
-  },
-  {
-    id: 3,
-    fullName: 'Мария Лебедева',
-    specialty: 'Терапевт',
-    experienceYears: 15,
-    pricePerHour: 45,
-    rating: 4.9,
-    about: 'Помогает собрать разрозненные анализы в одну картину и решить, к какому узкому специалисту идти дальше.',
-  },
-  {
-    id: 4,
-    fullName: 'Игорь Савицкий',
-    specialty: 'Дерматолог',
-    experienceYears: 7,
-    pricePerHour: 55,
-    rating: 4.5,
-    about: 'Смотрит фотографии высыпаний до видеозвонка и на консультации отделяет то, что можно вести онлайн, от очного осмотра.',
-  },
-];
+const SEED_FILE = path.join(__dirname, 'seed.json');
+const DEFAULT_STORE = path.join(__dirname, 'store.json');
 
-let nextDoctorId = 5;
+let doctors = [];
+let nextDoctorId = 1;
+
+function storeFile() {
+  return process.env.STORE_PATH || DEFAULT_STORE;
+}
+
+function persist() {
+  const file = storeFile();
+  const payload = `${JSON.stringify({ doctors, nextDoctorId }, null, 2)}\n`;
+  const tmp = `${file}.tmp`;
+  fs.writeFileSync(tmp, payload, 'utf8');
+  try {
+    fs.renameSync(tmp, file);
+  } catch (err) {
+    fs.copyFileSync(tmp, file);
+    try { fs.unlinkSync(tmp); } catch (unlinkErr) { /* ignore */ }
+  }
+}
+
+function loadFromDisk() {
+  const file = storeFile();
+  try {
+    if (!fs.existsSync(file)) {
+      fs.copyFileSync(SEED_FILE, file);
+    }
+    const data = JSON.parse(fs.readFileSync(file, 'utf8'));
+    if (!data || !Array.isArray(data.doctors)) {
+      throw new Error('ожидался объект с массивом doctors');
+    }
+    doctors = data.doctors;
+    const maxId = doctors.reduce((acc, item) => {
+      const id = Number(item && item.id);
+      return Number.isInteger(id) && id > acc ? id : acc;
+    }, 0);
+    const savedNext = Number(data.nextDoctorId);
+    nextDoctorId = Number.isInteger(savedNext) && savedNext > maxId ? savedNext : maxId + 1;
+  } catch (err) {
+    writeError(`[store] не удалось прочитать ${file}: ${err.message}. Берём seed.`);
+    const seed = JSON.parse(fs.readFileSync(SEED_FILE, 'utf8'));
+    doctors = seed.doctors;
+    nextDoctorId = seed.nextDoctorId;
+    persist();
+  }
+}
+
+loadFromDisk();
 
 function cloneDoctor(doctor) {
   return { ...doctor };
@@ -72,6 +86,7 @@ function sameDoctor(left, right) {
 }
 
 function addDoctor(input) {
+  const limits = getValidation();
   const checked = validateDoctorInput(input);
   if (!checked.ok) {
     return {
@@ -81,9 +96,9 @@ function addDoctor(input) {
     };
   }
 
-  if (doctors.length >= MAX_DOCTORS) {
+  if (doctors.length >= limits.MAX_DOCTORS) {
     return {
-      errors: [`В памяти сервера уже ${MAX_DOCTORS} карточек. Новые нельзя добавить, пока процесс не перезапустят.`],
+      errors: [`В каталоге уже ${limits.MAX_DOCTORS} карточек. Новые нельзя добавить, пока не удалите часть записей или не поднимите MAX_DOCTORS в config/validation.txt.`],
       fieldErrors: {},
       form: formSnapshot(input),
     };
@@ -98,9 +113,9 @@ function addDoctor(input) {
     };
   }
 
-  if (nextDoctorId > 999999999) {
+  if (nextDoctorId > limits.MAX_ID) {
     return {
-      errors: ['Исчерпан диапазон идентификаторов. Перезапустите сервер.'],
+      errors: ['Исчерпан диапазон идентификаторов. Поднимите MAX_ID в config/validation.txt.'],
       fieldErrors: {},
       form: formSnapshot(input),
     };
@@ -117,6 +132,7 @@ function addDoctor(input) {
   };
   nextDoctorId += 1;
   doctors.push(doctor);
+  persist();
   return { doctor: cloneDoctor(doctor), errors: [], fieldErrors: {}, form: formSnapshot(doctor) };
 }
 

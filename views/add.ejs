@@ -3,7 +3,7 @@
 <section class="card form-card">
   <p class="eyebrow">Только для вошедшего пользователя</p>
   <h1>Новая карточка врача</h1>
-  <p class="lead">После отправки запись попадёт в массив на сервере и появится в общем списке.</p>
+  <p class="lead">После отправки запись сохранится в файл и появится в общем списке. Лимиты длины полей читаются из config/validation.txt.</p>
 
   <% if (typeof errors !== 'undefined' && errors.length) { %>
     <div class="errors" role="alert">
@@ -16,7 +16,20 @@
     </div>
   <% } %>
 
-  <form method="post" action="/add" novalidate data-validate="doctor" id="add-doctor-form">
+  <form
+    method="post"
+    action="/add"
+    novalidate
+    data-validate="doctor"
+    id="add-doctor-form"
+    data-max-full-name="<%= limits.MAX_FULL_NAME %>"
+    data-max-specialty="<%= limits.MAX_SPECIALTY %>"
+    data-max-about="<%= limits.MAX_ABOUT %>"
+    data-min-experience="<%= limits.MIN_EXPERIENCE %>"
+    data-max-experience="<%= limits.MAX_EXPERIENCE %>"
+    data-min-price="<%= limits.MIN_PRICE %>"
+    data-max-price="<%= limits.MAX_PRICE %>"
+  >
     <label class="<%= fieldError(fieldErrors, 'fullName') ? 'has-error' : '' %>">
       ФИО
       <input
@@ -24,7 +37,7 @@
         id="fullName"
         required
         minlength="3"
-        maxlength="120"
+        maxlength="<%= limits.MAX_FULL_NAME %>"
         autocomplete="name"
         spellcheck="false"
         value="<%= form.fullName || '' %>"
@@ -41,7 +54,7 @@
         id="specialty"
         required
         minlength="2"
-        maxlength="80"
+        maxlength="<%= limits.MAX_SPECIALTY %>"
         autocomplete="off"
         value="<%= form.specialty || '' %>"
         aria-invalid="<%= fieldError(fieldErrors, 'specialty') ? 'true' : 'false' %>"
@@ -58,8 +71,8 @@
           id="experienceYears"
           type="number"
           inputmode="numeric"
-          min="0"
-          max="70"
+          min="<%= limits.MIN_EXPERIENCE %>"
+          max="<%= limits.MAX_EXPERIENCE %>"
           step="1"
           required
           value="<%= form.experienceYears === 0 || form.experienceYears ? form.experienceYears : '' %>"
@@ -76,8 +89,8 @@
           id="pricePerHour"
           type="number"
           inputmode="decimal"
-          min="0"
-          max="10000"
+          min="<%= limits.MIN_PRICE %>"
+          max="<%= limits.MAX_PRICE %>"
           step="0.01"
           required
           value="<%= form.pricePerHour === 0 || form.pricePerHour ? form.pricePerHour : '' %>"
@@ -90,7 +103,7 @@
     </div>
     <label class="<%= fieldError(fieldErrors, 'about') ? 'has-error' : '' %>">
       О враче
-      <textarea name="about" id="about" rows="4" maxlength="2000"><%= form.about || '' %></textarea>
+      <textarea name="about" id="about" rows="4" maxlength="<%= limits.MAX_ABOUT %>"><%= form.about || '' %></textarea>
       <% if (fieldError(fieldErrors, 'about')) { %>
         <span class="field-error"><%= fieldError(fieldErrors, 'about') %></span>
       <% } %>

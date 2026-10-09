@@ -1,7 +1,13 @@
+const fs = require('fs');
 const http = require('http');
+const os = require('os');
+const path = require('path');
 const { URL } = require('url');
+
+process.env.STORE_PATH = path.join(os.tmpdir(), `medconnect-pz21-test-${Date.now()}.json`);
+
 const app = require('../server');
-const { validateDoctorInput, parseDoctorId } = require('../data/validate');
+const { validateDoctorInput, parseDoctorId, getValidation } = require('../data/validate');
 
 function assert(cond, message) {
   if (!cond) throw new Error(message);
@@ -75,6 +81,9 @@ async function run() {
   check('id empty rejected', parseDoctorId('') == null);
 
   const empty = validateDoctorInput({});
+  const limits = getValidation();
+  check('validation.txt loaded', limits.MAX_FULL_NAME >= 1 && limits.MAX_DOCTORS >= 1);
+
   check('empty form has errors', empty.errors.length >= 3);
 
   const xss = validateDoctorInput({
@@ -342,8 +351,16 @@ async function run() {
 
     const afterLogout = await request(server, { path: '/add', cookies: ['mc_auth='] });
     check('after logout add forbidden', afterLogout.status === 302);
+    const persisted = JSON.parse(fs.readFileSync(process.env.STORE_PATH, 'utf8'));
+    check('store persisted to file', persisted.doctors.some((d) => d.fullName === 'Сергей Волков'));
+
+    const cfg = await request(server, { path: '/config/validation' });
+    check('GET /config/validation 200', cfg.status === 200);
+    check('config json has limits', JSON.parse(cfg.body).MAX_FULL_NAME === limits.MAX_FULL_NAME);
   } finally {
     await new Promise((resolve) => server.close(resolve));
+    try { fs.unlinkSync(process.env.STORE_PATH); } catch (err) { /* ignore */ }
+    try { fs.unlinkSync(`${process.env.STORE_PATH}.tmp`); } catch (err) { /* ignore */ }
   }
 
   console.log(`Пройдено: ${passed.length}`);
