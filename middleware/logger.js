@@ -5,11 +5,13 @@
 function requestLogger(req, res, next) {
   const startedAt = Date.now();
   const stamp = new Date().toISOString();
-  console.log(`[${stamp}] ${req.method} ${req.originalUrl}`);
+  const url = String(req.originalUrl || '').slice(0, 300);
+  const method = String(req.method || 'GET').slice(0, 12);
+  console.log(`[${stamp}] ${method} ${url}`);
 
   res.on('finish', () => {
     const ms = Date.now() - startedAt;
-    console.log(`[${new Date().toISOString()}] ${req.method} ${req.originalUrl} -> ${res.statusCode} (${ms} мс)`);
+    console.log(`[${new Date().toISOString()}] ${method} ${url} -> ${res.statusCode} (${ms} мс)`);
   });
 
   next();

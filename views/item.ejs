@@ -1,9 +1,9 @@
 <%- include('partials/header') %>
 
 <article class="card detail">
-  <p class="eyebrow"><%= doctor.specialty %></p>
-  <h1><%= doctor.fullName %></h1>
-  <p class="lead"><%= doctor.about %></p>
+  <p class="eyebrow"><%= doctor.specialty || 'Специализация не указана' %></p>
+  <h1><%= doctor.fullName || 'Без имени' %></h1>
+  <p class="lead"><%= doctor.about || 'Описание пока не добавлено.' %></p>
   <dl class="facts">
     <div>
       <dt>Стаж</dt>

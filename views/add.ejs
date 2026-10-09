@@ -5,38 +5,100 @@
   <h1>Новая карточка врача</h1>
   <p class="lead">После отправки запись попадёт в массив на сервере и появится в общем списке.</p>
 
-  <% if (errors.length) { %>
-    <ul class="errors">
-      <% errors.forEach(function (error) { %>
-        <li><%= error %></li>
-      <% }) %>
-    </ul>
+  <% if (typeof errors !== 'undefined' && errors.length) { %>
+    <div class="errors" role="alert">
+      <p class="errors-title">Код 400 · карточка не принята</p>
+      <ul>
+        <% errors.forEach(function (error) { %>
+          <li><%= error %></li>
+        <% }) %>
+      </ul>
+    </div>
   <% } %>
 
-  <form method="post" action="/add">
-    <label>
+  <form method="post" action="/add" novalidate data-validate="doctor" id="add-doctor-form">
+    <label class="<%= fieldError(fieldErrors, 'fullName') ? 'has-error' : '' %>">
       ФИО
-      <input name="fullName" required value="<%= form.fullName || '' %>">
+      <input
+        name="fullName"
+        id="fullName"
+        required
+        minlength="3"
+        maxlength="120"
+        autocomplete="name"
+        spellcheck="false"
+        value="<%= form.fullName || '' %>"
+        aria-invalid="<%= fieldError(fieldErrors, 'fullName') ? 'true' : 'false' %>"
+      >
+      <% if (fieldError(fieldErrors, 'fullName')) { %>
+        <span class="field-error"><%= fieldError(fieldErrors, 'fullName') %></span>
+      <% } %>
     </label>
-    <label>
+    <label class="<%= fieldError(fieldErrors, 'specialty') ? 'has-error' : '' %>">
       Специализация
-      <input name="specialty" required value="<%= form.specialty || '' %>">
+      <input
+        name="specialty"
+        id="specialty"
+        required
+        minlength="2"
+        maxlength="80"
+        autocomplete="off"
+        value="<%= form.specialty || '' %>"
+        aria-invalid="<%= fieldError(fieldErrors, 'specialty') ? 'true' : 'false' %>"
+      >
+      <% if (fieldError(fieldErrors, 'specialty')) { %>
+        <span class="field-error"><%= fieldError(fieldErrors, 'specialty') %></span>
+      <% } %>
     </label>
     <div class="split">
-      <label>
+      <label class="<%= fieldError(fieldErrors, 'experienceYears') ? 'has-error' : '' %>">
         Стаж, лет
-        <input name="experienceYears" type="number" min="0" required value="<%= form.experienceYears || '' %>">
+        <input
+          name="experienceYears"
+          id="experienceYears"
+          type="number"
+          inputmode="numeric"
+          min="0"
+          max="70"
+          step="1"
+          required
+          value="<%= form.experienceYears === 0 || form.experienceYears ? form.experienceYears : '' %>"
+          aria-invalid="<%= fieldError(fieldErrors, 'experienceYears') ? 'true' : 'false' %>"
+        >
+        <% if (fieldError(fieldErrors, 'experienceYears')) { %>
+          <span class="field-error"><%= fieldError(fieldErrors, 'experienceYears') %></span>
+        <% } %>
       </label>
-      <label>
+      <label class="<%= fieldError(fieldErrors, 'pricePerHour') ? 'has-error' : '' %>">
         Стоимость часа, BYN
-        <input name="pricePerHour" type="number" min="0" step="1" required value="<%= form.pricePerHour || '' %>">
+        <input
+          name="pricePerHour"
+          id="pricePerHour"
+          type="number"
+          inputmode="decimal"
+          min="0"
+          max="10000"
+          step="0.01"
+          required
+          value="<%= form.pricePerHour === 0 || form.pricePerHour ? form.pricePerHour : '' %>"
+          aria-invalid="<%= fieldError(fieldErrors, 'pricePerHour') ? 'true' : 'false' %>"
+        >
+        <% if (fieldError(fieldErrors, 'pricePerHour')) { %>
+          <span class="field-error"><%= fieldError(fieldErrors, 'pricePerHour') %></span>
+        <% } %>
       </label>
     </div>
-    <label>
+    <label class="<%= fieldError(fieldErrors, 'about') ? 'has-error' : '' %>">
       О враче
-      <textarea name="about" rows="4"><%= form.about || '' %></textarea>
+      <textarea name="about" id="about" rows="4" maxlength="2000"><%= form.about || '' %></textarea>
+      <% if (fieldError(fieldErrors, 'about')) { %>
+        <span class="field-error"><%= fieldError(fieldErrors, 'about') %></span>
+      <% } %>
     </label>
-    <button class="btn" type="submit">Добавить</button>
+    <div class="form-actions">
+      <button class="btn" type="submit">Добавить</button>
+      <a class="btn btn-ghost" href="/">Отмена</a>
+    </div>
   </form>
 </section>
 

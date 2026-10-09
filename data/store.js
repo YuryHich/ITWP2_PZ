@@ -3,6 +3,13 @@
  * Базы данных нет: массив живёт, пока запущен сервер.
  */
 
+const {
+  MAX_DOCTORS,
+  parseDoctorId,
+  formSnapshot,
+  validateDoctorInput,
+} = require('./validate');
+
 const doctors = [
   {
     id: 1,
@@ -44,44 +51,73 @@ const doctors = [
 
 let nextDoctorId = 5;
 
+function cloneDoctor(doctor) {
+  return { ...doctor };
+}
+
 function listDoctors() {
-  return doctors;
+  return doctors.map(cloneDoctor);
 }
 
 function findDoctor(id) {
-  return doctors.find((doctor) => doctor.id === Number(id)) || null;
+  const parsed = parseDoctorId(id);
+  if (parsed == null) return null;
+  const doctor = doctors.find((item) => item.id === parsed);
+  return doctor ? cloneDoctor(doctor) : null;
+}
+
+function sameDoctor(left, right) {
+  return left.fullName.toLowerCase() === right.fullName.toLowerCase()
+    && left.specialty.toLowerCase() === right.specialty.toLowerCase();
 }
 
 function addDoctor(input) {
-  const errors = [];
-  const fullName = String(input.fullName || '').trim();
-  const specialty = String(input.specialty || '').trim();
-  const about = String(input.about || '').trim();
-  const experienceYears = Number(input.experienceYears);
-  const pricePerHour = Number(input.pricePerHour);
+  const checked = validateDoctorInput(input);
+  if (!checked.ok) {
+    return {
+      errors: checked.errors,
+      fieldErrors: checked.fieldErrors,
+      form: checked.values,
+    };
+  }
 
-  if (!fullName) errors.push('Укажите ФИО врача');
-  if (!specialty) errors.push('Укажите специализацию');
-  if (!Number.isFinite(experienceYears) || experienceYears < 0) {
-    errors.push('Стаж должен быть неотрицательным числом');
+  if (doctors.length >= MAX_DOCTORS) {
+    return {
+      errors: [`В памяти сервера уже ${MAX_DOCTORS} карточек. Новые нельзя добавить, пока процесс не перезапустят.`],
+      fieldErrors: {},
+      form: formSnapshot(input),
+    };
   }
-  if (!Number.isFinite(pricePerHour) || pricePerHour < 0) {
-    errors.push('Стоимость часа должна быть неотрицательным числом');
+
+  const duplicate = doctors.some((doctor) => sameDoctor(doctor, checked.values));
+  if (duplicate) {
+    return {
+      errors: ['Такой врач с этой специализацией уже есть в списке'],
+      fieldErrors: { fullName: 'Карточка с такими ФИО и специализацией уже создана' },
+      form: formSnapshot(input),
+    };
   }
-  if (errors.length) return { errors };
+
+  if (nextDoctorId > 999999999) {
+    return {
+      errors: ['Исчерпан диапазон идентификаторов. Перезапустите сервер.'],
+      fieldErrors: {},
+      form: formSnapshot(input),
+    };
+  }
 
   const doctor = {
     id: nextDoctorId,
-    fullName,
-    specialty,
-    experienceYears,
-    pricePerHour,
+    fullName: checked.values.fullName,
+    specialty: checked.values.specialty,
+    experienceYears: checked.values.experienceYears,
+    pricePerHour: checked.values.pricePerHour,
     rating: 0,
-    about: about || 'Карточка добавлена через форму на сайте.',
+    about: checked.values.about || 'Карточка добавлена через форму на сайте.',
   };
   nextDoctorId += 1;
   doctors.push(doctor);
-  return { doctor, errors: [] };
+  return { doctor: cloneDoctor(doctor), errors: [], fieldErrors: {}, form: formSnapshot(doctor) };
 }
 
-module.exports = { listDoctors, findDoctor, addDoctor };
+module.exports = { listDoctors, findDoctor, addDoctor, parseDoctorId };

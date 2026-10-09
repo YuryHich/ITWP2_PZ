@@ -1,10 +1,16 @@
 /** Срезает пробелы у строковых полей тела, чтобы валидация видела уже очищенный ввод. */
 function trimBody(req, res, next) {
-  if (req.body && typeof req.body === 'object') {
-    for (const key of Object.keys(req.body)) {
-      if (typeof req.body[key] === 'string') {
-        req.body[key] = req.body[key].trim();
+  const body = req.body;
+  if (!body || typeof body !== 'object' || Array.isArray(body)) {
+    return next();
+  }
+
+  for (const key of Object.keys(body)) {
+    if (typeof body[key] === 'string') {
+      if (body[key].length > 20000) {
+        body[key] = body[key].slice(0, 20000);
       }
+      body[key] = body[key].trim();
     }
   }
   next();

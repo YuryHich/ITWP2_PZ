@@ -3,7 +3,7 @@
 <section class="card status-card">
   <p class="eyebrow">500</p>
   <h1>Сервер не смог завершить запрос</h1>
-  <p class="lead"><%= message %></p>
+  <p class="lead"><%= typeof message !== 'undefined' && message ? message : 'Внутренняя ошибка сервера' %></p>
   <p class="hint">Текст ошибки записан в консоль сервера. Страницу отдал обработчик с четырьмя параметрами <code>(err, req, res, next)</code>.</p>
   <p><a class="btn" href="/">На главную</a></p>
 </section>

@@ -5,8 +5,9 @@
   <h1>Вход в MedConnect</h1>
   <% if (user.role === 'guest') { %>
     <p class="lead">Настоящей базы пользователей нет. Сервер считает вас пациентом, если в адресе есть параметр <code>auth=1</code> или если вы отправили эту форму: в обоих случаях ставится cookie <code>mc_auth</code>.</p>
-    <form method="post" action="/login">
+    <form method="post" action="/login" data-validate="login">
       <button class="btn" type="submit">Войти как Анна Соколова</button>
+      <a class="btn btn-ghost" href="/">Отмена</a>
     </form>
     <p class="hint">Тот же эффект даёт прямая ссылка <a href="/?auth=1">/?auth=1</a>. Без параметра и без cookie в шапке остаётся «Гость», а форма добавления карточки перенаправляет сюда.</p>
   <% } else { %>

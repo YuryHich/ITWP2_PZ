@@ -3,7 +3,13 @@
 <section class="card status-card">
   <p class="eyebrow">404</p>
   <h1>Такой страницы нет</h1>
-  <p class="lead">Адрес <code><%= url %></code> не совпал ни с одним маршрутом. Это ответ middleware, которое стоит после всех страниц.</p>
+  <p class="lead"><%= typeof message !== 'undefined' && message ? message : 'Адрес не совпал ни с одним маршрутом. Это ответ middleware, которое стоит после всех страниц.' %></p>
+  <% if (typeof url !== 'undefined' && url) { %>
+    <p class="hint">Запрос: <code><%= url %></code></p>
+  <% } %>
+  <% if (typeof hint !== 'undefined' && hint && hint !== message) { %>
+    <p class="hint"><%= hint %></p>
+  <% } %>
   <p><a class="btn" href="/">На главную</a></p>
 </section>
 

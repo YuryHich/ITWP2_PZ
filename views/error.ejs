@@ -1,0 +1,13 @@
+<%- include('partials/header') %>
+
+<section class="card status-card">
+  <p class="eyebrow"><%= status %></p>
+  <h1><%= title %></h1>
+  <p class="lead"><%= message %></p>
+  <% if (typeof url !== 'undefined' && url) { %>
+    <p class="hint">Запрос: <code><%= url %></code></p>
+  <% } %>
+  <p><a class="btn" href="/">На главную</a></p>
+</section>
+
+<%- include('partials/footer') %>
