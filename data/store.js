@@ -1,98 +1,90 @@
-/**
- * Временное хранилище трёх ресурсов: врачи, консультации, отзывы.
- * Массивы живут в памяти процесса и общие для страниц EJS и REST API.
- */
+const fs = require('fs');
+const path = require('path');
+const { getValidation } = require('../config/loadValidation');
+const { httpError } = require('../lib/httpError');
+const { writeError } = require('../lib/fileLog');
 
-const doctors = [
-  {
-    id: 1,
-    fullName: 'Анна Ковалевская',
-    specialty: 'Кардиолог',
-    experienceYears: 12,
-    pricePerHour: 80,
-    rating: 0,
-    about: 'Ведёт приём по результатам ЭКГ и суточного мониторирования. На консультации разбирает симптомы, а не только цифры в заключении.',
-  },
-  {
-    id: 2,
-    fullName: 'Павел Гриневич',
-    specialty: 'Невролог',
-    experienceYears: 9,
-    pricePerHour: 70,
-    rating: 0,
-    about: 'Консультирует по головной боли, нарушению сна и боли в спине. Объясняет, когда достаточно режима, а когда нужно очное обследование.',
-  },
-  {
-    id: 3,
-    fullName: 'Мария Лебедева',
-    specialty: 'Терапевт',
-    experienceYears: 15,
-    pricePerHour: 45,
-    rating: 0,
-    about: 'Помогает собрать разрозненные анализы в одну картину и решить, к какому узкому специалисту идти дальше.',
-  },
-  {
-    id: 4,
-    fullName: 'Игорь Савицкий',
-    specialty: 'Дерматолог',
-    experienceYears: 7,
-    pricePerHour: 55,
-    rating: 0,
-    about: 'Смотрит фотографии высыпаний до видеозвонка и на консультации отделяет то, что можно вести онлайн, от очного осмотра.',
-  },
-];
+const SEED_FILE = path.join(__dirname, 'seed.json');
+const DEFAULT_STORE = path.join(__dirname, 'store.json');
 
-const consultations = [
-  {
-    id: 1,
-    doctorId: 1,
-    patientName: 'Иван Петров',
-    date: '2026-10-12',
-    startTime: '09:00',
-    endTime: '10:00',
-    format: 'video',
-    status: 'scheduled',
-    price: 80,
-  },
-  {
-    id: 2,
-    doctorId: 2,
-    patientName: 'Ольга Климова',
-    date: '2026-10-13',
-    startTime: '11:00',
-    endTime: '11:30',
-    format: 'chat',
-    status: 'scheduled',
-    price: 35,
-  },
-  {
-    id: 3,
-    doctorId: 1,
-    patientName: 'Сергей Новик',
-    date: '2026-09-02',
-    startTime: '15:00',
-    endTime: '15:40',
-    format: 'video',
-    status: 'completed',
-    price: 53,
-  },
-];
+let doctors = [];
+let consultations = [];
+let reviews = [];
+const nextId = { doctors: 1, consultations: 1, reviews: 1 };
 
-const reviews = [
-  { id: 1, doctorId: 1, author: 'Иван Петров', rating: 5, comment: 'Спокойно объяснила, что значит каждое отклонение на ЭКГ.' },
-  { id: 2, doctorId: 1, author: 'Светлана Орлова', rating: 4, comment: 'По делу и без спешки, хотя слот был всего час.' },
-  { id: 3, doctorId: 2, author: 'Олег Брин', rating: 4, comment: 'Дал понятный режим сна, без лишних назначений.' },
-  { id: 4, doctorId: 2, author: 'Ольга Климова', rating: 5, comment: 'После чата стало ясно, с чего начать обследование.' },
-  { id: 5, doctorId: 3, author: 'Марина Жук', rating: 5, comment: 'Помогла понять, какие анализы сдавать, а какие можно не трогать.' },
-  { id: 6, doctorId: 3, author: 'Денис Крук', rating: 5, comment: 'Собрала три разных заключения в один план.' },
-  { id: 7, doctorId: 4, author: 'Алина Верба', rating: 4, comment: 'По фото сразу сказал, что онлайн этого мало, и объяснил почему.' },
-];
+function storeFile() {
+  return process.env.STORE_PATH || DEFAULT_STORE;
+}
 
-const nextId = { doctors: 5, consultations: 4, reviews: 8 };
+function persist() {
+  const file = storeFile();
+  const payload = `${JSON.stringify({ doctors, consultations, reviews, nextId }, null, 2)}\n`;
+  const tmp = `${file}.tmp`;
+  fs.writeFileSync(tmp, payload, 'utf8');
+  try {
+    fs.renameSync(tmp, file);
+  } catch (err) {
+    fs.copyFileSync(tmp, file);
+    try { fs.unlinkSync(tmp); } catch (e) { /* ignore */ }
+  }
+}
+
+function loadFromDisk() {
+  const file = storeFile();
+  try {
+    if (!fs.existsSync(file)) fs.copyFileSync(SEED_FILE, file);
+    const data = JSON.parse(fs.readFileSync(file, 'utf8'));
+    if (!Array.isArray(data.doctors) || !Array.isArray(data.consultations) || !Array.isArray(data.reviews)) {
+      throw new Error('неполный снимок');
+    }
+    doctors = data.doctors;
+    consultations = data.consultations;
+    reviews = data.reviews;
+    Object.assign(nextId, data.nextId || {});
+  } catch (err) {
+    writeError(`[store] ${err.message}. Берём seed.`);
+    const seed = JSON.parse(fs.readFileSync(SEED_FILE, 'utf8'));
+    doctors = seed.doctors;
+    consultations = seed.consultations;
+    reviews = seed.reviews;
+    Object.assign(nextId, seed.nextId);
+    persist();
+  }
+}
+
+function parseId(raw) {
+  const { MAX_ID } = getValidation();
+  if (typeof raw === 'number' && Number.isInteger(raw) && raw >= 1 && raw <= MAX_ID) return raw;
+  if (typeof raw !== 'string') return null;
+  const value = raw.trim();
+  if (!/^[1-9]\d{0,8}$/.test(value)) return null;
+  const id = Number(value);
+  if (!Number.isSafeInteger(id) || id < 1 || id > MAX_ID) return null;
+  return id;
+}
 
 function paginate(items, query, sortFields) {
-  const page = Math.max(1, parseInt(query.page, 10) || 1);
-  const limit = Math.min(50, Math.max(1, parseInt(query.limit, 10) || 10));
+  const limits = getValidation();
+  const details = [];
+  if (query.page != null && String(query.page) !== '' && !/^[1-9]\d{0,5}$/.test(String(query.page))) {
+    details.push('page: целое число ≥ 1 без ведущих нулей');
+  }
+  if (query.limit != null && String(query.limit) !== '' && !/^[1-9]\d{0,3}$/.test(String(query.limit))) {
+    details.push('limit: целое число ≥ 1 без ведущих нулей');
+  }
+  if (query.order != null && String(query.order) !== '' && !['asc', 'desc'].includes(String(query.order))) {
+    details.push('order: asc или desc');
+  }
+  if (query.sort != null && String(query.sort) !== '' && !sortFields.includes(String(query.sort))) {
+    details.push(`sort: одно из ${sortFields.join(', ')}`);
+  }
+  if (query.q != null && String(query.q).length > limits.QUERY_Q_MAX) {
+    details.push(`q: не длиннее ${limits.QUERY_Q_MAX} символов`);
+  }
+  if (details.length) throw httpError(400, 'Некорректные query-параметры', details);
+
+  const page = Math.min(limits.PAGE_MAX, Math.max(1, parseInt(query.page, 10) || 1));
+  const limit = Math.min(limits.LIMIT_MAX, Math.max(1, parseInt(query.limit, 10) || 10));
   const sort = sortFields.includes(query.sort) ? query.sort : 'id';
   const dir = query.order === 'desc' ? -1 : 1;
   const sorted = [...items].sort((a, b) => {
@@ -108,7 +100,9 @@ function paginate(items, query, sortFields) {
 }
 
 function findDoctor(id) {
-  return doctors.find((doctor) => doctor.id === Number(id)) || null;
+  const parsed = parseId(id);
+  if (parsed == null) return null;
+  return doctors.find((doctor) => doctor.id === parsed) || null;
 }
 
 function listDoctors() {
@@ -130,6 +124,10 @@ function queryDoctors(query) {
 }
 
 function insertDoctor(fields) {
+  const limits = getValidation();
+  if (doctors.length >= limits.MAX_DOCTORS) {
+    throw httpError(400, `В каталоге уже ${limits.MAX_DOCTORS} врачей. Поднимите MAX_DOCTORS в config/validation.txt.`);
+  }
   const doctor = {
     id: nextId.doctors,
     fullName: fields.fullName,
@@ -141,6 +139,7 @@ function insertDoctor(fields) {
   };
   nextId.doctors += 1;
   doctors.push(doctor);
+  persist();
   return doctor;
 }
 
@@ -152,32 +151,35 @@ function replaceDoctor(id, fields) {
   doctor.pricePerHour = fields.pricePerHour;
   doctor.about = fields.about || '';
   if (fields.rating != null) doctor.rating = fields.rating;
+  persist();
   return doctor;
 }
 
 function patchDoctor(id, fields) {
   const doctor = findDoctor(id);
   Object.assign(doctor, fields);
+  persist();
   return doctor;
 }
 
 function removeDoctor(id) {
-  const index = doctors.findIndex((doctor) => doctor.id === Number(id));
+  const parsed = parseId(id);
+  const index = doctors.findIndex((doctor) => doctor.id === parsed);
   if (index === -1) return 'missing';
   const doctorId = doctors[index].id;
   const busy = consultations.some((item) => item.doctorId === doctorId)
     || reviews.some((item) => item.doctorId === doctorId);
   if (busy) {
-    const error = new Error('Нельзя удалить врача, пока к нему привязаны консультации или отзывы');
-    error.status = 409;
-    throw error;
+    throw httpError(409, 'Нельзя удалить врача, пока к нему привязаны консультации или отзывы');
   }
   doctors.splice(index, 1);
+  persist();
   return 'deleted';
 }
 
 function addDoctor(input) {
   const errors = [];
+  const limits = getValidation();
   const fullName = String(input.fullName || '').trim();
   const specialty = String(input.specialty || '').trim();
   const about = String(input.about || '').trim();
@@ -185,13 +187,17 @@ function addDoctor(input) {
   const pricePerHour = Number(input.pricePerHour);
 
   if (!fullName) errors.push('Укажите ФИО врача');
+  else if (fullName.length > limits.MAX_FULL_NAME) errors.push(`ФИО не длиннее ${limits.MAX_FULL_NAME} символов`);
+  if (/[<>]/.test(fullName) || /https?:\/\//i.test(fullName)) errors.push('ФИО содержит недопустимые символы');
   if (!specialty) errors.push('Укажите специализацию');
-  if (!Number.isFinite(experienceYears) || experienceYears < 0) {
-    errors.push('Стаж должен быть неотрицательным числом');
+  else if (specialty.length > limits.MAX_SPECIALTY) errors.push(`Специализация не длиннее ${limits.MAX_SPECIALTY} символов`);
+  if (!Number.isFinite(experienceYears) || experienceYears < limits.MIN_EXPERIENCE || experienceYears > limits.MAX_EXPERIENCE) {
+    errors.push(`Стаж должен быть от ${limits.MIN_EXPERIENCE} до ${limits.MAX_EXPERIENCE}`);
   }
-  if (!Number.isFinite(pricePerHour) || pricePerHour < 0) {
-    errors.push('Стоимость часа должна быть неотрицательным числом');
+  if (!Number.isFinite(pricePerHour) || pricePerHour < limits.MIN_PRICE || pricePerHour > limits.MAX_PRICE) {
+    errors.push(`Стоимость часа должна быть от ${limits.MIN_PRICE} до ${limits.MAX_PRICE}`);
   }
+  if (about.length > limits.MAX_ABOUT) errors.push(`Описание не длиннее ${limits.MAX_ABOUT} символов`);
   if (errors.length) return { errors };
 
   const doctor = insertDoctor({ fullName, specialty, about, experienceYears, pricePerHour });
@@ -199,7 +205,9 @@ function addDoctor(input) {
 }
 
 function findConsultation(id) {
-  return consultations.find((item) => item.id === Number(id)) || null;
+  const parsed = parseId(id);
+  if (parsed == null) return null;
+  return consultations.find((item) => item.id === parsed) || null;
 }
 
 function consultationsOf(doctorId) {
@@ -208,8 +216,17 @@ function consultationsOf(doctorId) {
 
 function queryConsultations(query) {
   let items = [...consultations];
-  if (query.doctorId) items = items.filter((item) => item.doctorId === Number(query.doctorId));
-  if (query.status) items = items.filter((item) => item.status === query.status);
+  if (query.doctorId) {
+    const id = parseId(String(query.doctorId));
+    if (id == null) throw httpError(400, 'Некорректные query-параметры', ['doctorId: целое положительное число']);
+    items = items.filter((item) => item.doctorId === id);
+  }
+  if (query.status) {
+    if (!['scheduled', 'completed', 'cancelled'].includes(String(query.status))) {
+      throw httpError(400, 'Некорректные query-параметры', ['status: scheduled, completed или cancelled']);
+    }
+    items = items.filter((item) => item.status === query.status);
+  }
   if (query.q) {
     const needle = String(query.q).toLowerCase();
     items = items.filter((item) => item.patientName.toLowerCase().includes(needle));
@@ -218,15 +235,21 @@ function queryConsultations(query) {
 }
 
 function insertConsultation(fields) {
+  const limits = getValidation();
+  if (consultations.length >= limits.MAX_CONSULTATIONS) {
+    throw httpError(400, `Уже ${limits.MAX_CONSULTATIONS} консультаций. Поднимите MAX_CONSULTATIONS в config/validation.txt.`);
+  }
   const item = { id: nextId.consultations, status: 'scheduled', ...fields };
   nextId.consultations += 1;
   consultations.push(item);
+  persist();
   return item;
 }
 
 function replaceConsultation(id, fields) {
   const item = findConsultation(id);
   Object.assign(item, fields, { id: item.id });
+  persist();
   return item;
 }
 
@@ -235,9 +258,11 @@ function patchConsultation(id, fields) {
 }
 
 function removeConsultation(id) {
-  const index = consultations.findIndex((item) => item.id === Number(id));
+  const parsed = parseId(id);
+  const index = consultations.findIndex((item) => item.id === parsed);
   if (index === -1) return 'missing';
   consultations.splice(index, 1);
+  persist();
   return 'deleted';
 }
 
@@ -245,11 +270,14 @@ function cancelConsultation(id) {
   const item = findConsultation(id);
   if (!item) return null;
   item.status = 'cancelled';
+  persist();
   return item;
 }
 
 function findReview(id) {
-  return reviews.find((item) => item.id === Number(id)) || null;
+  const parsed = parseId(id);
+  if (parsed == null) return null;
+  return reviews.find((item) => item.id === parsed) || null;
 }
 
 function reviewsOf(doctorId) {
@@ -262,19 +290,29 @@ function refreshRating(doctorId) {
   const list = reviewsOf(doctorId);
   if (!list.length) {
     doctor.rating = 0;
+    persist();
     return;
   }
   const average = list.reduce((sum, item) => sum + item.rating, 0) / list.length;
   doctor.rating = Math.round(average * 10) / 10;
+  persist();
 }
 
 function queryReviews(query) {
   let items = [...reviews];
-  if (query.doctorId) items = items.filter((item) => item.doctorId === Number(query.doctorId));
+  if (query.doctorId) {
+    const id = parseId(String(query.doctorId));
+    if (id == null) throw httpError(400, 'Некорректные query-параметры', ['doctorId: целое положительное число']);
+    items = items.filter((item) => item.doctorId === id);
+  }
   return paginate(items, query, ['id', 'rating', 'author']);
 }
 
 function insertReview(fields) {
+  const limits = getValidation();
+  if (reviews.length >= limits.MAX_REVIEWS) {
+    throw httpError(400, `Уже ${limits.MAX_REVIEWS} отзывов. Поднимите MAX_REVIEWS в config/validation.txt.`);
+  }
   const item = { id: nextId.reviews, ...fields };
   nextId.reviews += 1;
   reviews.push(item);
@@ -288,6 +326,7 @@ function replaceReview(id, fields) {
   Object.assign(item, fields, { id: item.id });
   refreshRating(previousDoctorId);
   if (item.doctorId !== previousDoctorId) refreshRating(item.doctorId);
+  persist();
   return item;
 }
 
@@ -296,7 +335,8 @@ function patchReview(id, fields) {
 }
 
 function removeReview(id) {
-  const index = reviews.findIndex((item) => item.id === Number(id));
+  const parsed = parseId(id);
+  const index = reviews.findIndex((item) => item.id === parsed);
   if (index === -1) return 'missing';
   const doctorId = reviews[index].doctorId;
   reviews.splice(index, 1);
@@ -304,9 +344,11 @@ function removeReview(id) {
   return 'deleted';
 }
 
+loadFromDisk();
 for (const doctor of doctors) refreshRating(doctor.id);
 
 module.exports = {
+  parseId,
   listDoctors,
   findDoctor,
   queryDoctors,

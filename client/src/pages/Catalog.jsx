@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { getJson } from '../api';
+import { useErrorModal } from '../components/ErrorModal';
 
 const SORTS = [
   { value: 'fullName', label: 'по имени' },
@@ -13,13 +14,18 @@ export default function Catalog() {
   const sort = SORTS.some((item) => item.value === params.get('sort')) ? params.get('sort') : 'fullName';
   const [doctors, setDoctors] = useState([]);
   const [error, setError] = useState('');
+  const { showError } = useErrorModal();
 
   useEffect(() => {
     let ignore = false;
     setError('');
     getJson(`/api/doctors?sort=${sort}&order=asc&limit=50`)
       .then((body) => { if (!ignore) setDoctors(body.data); })
-      .catch((err) => { if (!ignore) setError(err.message); });
+      .catch((err) => {
+        if (ignore) return;
+        setError(err.message);
+        showError('Каталог недоступен', [err.message], `Код ${err.status || 500}`);
+      });
     return () => { ignore = true; };
   }, [sort]);
 

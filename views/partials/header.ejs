@@ -25,3 +25,10 @@
     </div>
   </header>
   <main>
+    <% var shownNotices = typeof notices !== 'undefined' && notices ? notices : []; %>
+    <% shownNotices.forEach(function (notice) { %>
+      <div class="notice notice-<%= notice.type || 'error' %>" role="alert">
+        <% if (notice.status) { %><p class="eyebrow">Код <%= notice.status %></p><% } %>
+        <p><%= notice.text %></p>
+      </div>
+    <% }) %>

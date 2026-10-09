@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link, Navigate, useNavigate, useParams } from 'react-router-dom';
 import { getJson } from '../api';
+import { useErrorModal } from '../components/ErrorModal';
 
 export default function Doctor() {
   const { id } = useParams();
@@ -8,6 +9,7 @@ export default function Doctor() {
   const [doctor, setDoctor] = useState(null);
   const [missing, setMissing] = useState(false);
   const [error, setError] = useState('');
+  const { showError } = useErrorModal();
 
   useEffect(() => {
     let ignore = false;
@@ -18,8 +20,11 @@ export default function Doctor() {
       .then((body) => { if (!ignore) setDoctor(body.data); })
       .catch((err) => {
         if (ignore) return;
-        if (err.status === 404) setMissing(true);
-        else setError(err.message);
+        if (err.status === 404 || err.status === 400) setMissing(true);
+        else {
+          setError(err.message);
+          showError('Карточка не открылась', [err.message], `Код ${err.status || 500}`);
+        }
       });
     return () => { ignore = true; };
   }, [id]);
