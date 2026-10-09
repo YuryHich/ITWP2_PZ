@@ -1,8 +1,27 @@
-import { createContext, useContext, useEffect, useReducer } from 'react';
+import { createContext, useContext, useEffect, useReducer, useState } from 'react';
+import { getLimits } from '../api';
 
 const AppointmentsStateContext = createContext(null);
 const AppointmentsDispatchContext = createContext(null);
+const AppointmentsLimitsContext = createContext({ MIN_HOURS: 1, MAX_HOURS: 8, MAX_APPOINTMENTS: 20 });
 const STORAGE_KEY = 'mc_appointments';
+
+let hourLimits = { MIN_HOURS: 1, MAX_HOURS: 8, MAX_APPOINTMENTS: 20 };
+
+export function setHourLimits(next) {
+  hourLimits = {
+    MIN_HOURS: Number(next.MIN_HOURS) || 1,
+    MAX_HOURS: Number(next.MAX_HOURS) || 8,
+    MAX_APPOINTMENTS: Number(next.MAX_APPOINTMENTS) || 20,
+  };
+}
+
+function clampHours(value) {
+  const num = Number(value);
+  const fallback = hourLimits.MIN_HOURS;
+  if (!Number.isFinite(num)) return fallback;
+  return Math.max(hourLimits.MIN_HOURS, Math.min(hourLimits.MAX_HOURS, num));
+}
 
 export const addItem = (doctor) => ({ type: 'ADD_ITEM', doctor });
 export const removeItem = (doctorId) => ({ type: 'REMOVE_ITEM', doctorId });
@@ -28,10 +47,13 @@ export function appointmentsReducer(state, action) {
         return {
           items: state.items.map((item) => (
             item.doctorId === doctor.id
-              ? { ...item, hours: Math.min(8, item.hours + 1) }
+              ? { ...item, hours: clampHours(item.hours + 1) }
               : item
           )),
         };
+      }
+      if (state.items.length >= hourLimits.MAX_APPOINTMENTS) {
+        return { ...state, rejected: 'MAX_APPOINTMENTS' };
       }
       return {
         items: [
@@ -41,23 +63,25 @@ export function appointmentsReducer(state, action) {
             doctorName: doctor.fullName,
             specialty: doctor.specialty,
             pricePerHour: doctor.pricePerHour,
-            hours: 1,
+            hours: hourLimits.MIN_HOURS,
           },
         ],
+        rejected: null,
       };
     }
     case 'REMOVE_ITEM':
-      return { items: state.items.filter((item) => item.doctorId !== action.doctorId) };
+      return { items: state.items.filter((item) => item.doctorId !== action.doctorId), rejected: null };
     case 'SET_HOURS': {
-      const hours = Math.max(1, Math.min(8, Number(action.hours) || 1));
+      const hours = clampHours(action.hours);
       return {
         items: state.items.map((item) => (
           item.doctorId === action.doctorId ? { ...item, hours } : item
         )),
+        rejected: null,
       };
     }
     case 'CLEAR':
-      return { items: [] };
+      return { items: [], rejected: null };
     default:
       return state;
   }
@@ -65,17 +89,28 @@ export function appointmentsReducer(state, action) {
 
 export function AppointmentsProvider({ children }) {
   const [state, dispatch] = useReducer(appointmentsReducer, undefined, initAppointments);
+  const [limits, setLimits] = useState(hourLimits);
 
   useEffect(() => {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    getLimits().then((next) => {
+      if (!next) return;
+      setHourLimits(next);
+      setLimits({ ...hourLimits });
+    });
+  }, []);
+
+  useEffect(() => {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify({ items: state.items }));
   }, [state]);
 
   return (
-    <AppointmentsDispatchContext.Provider value={dispatch}>
-      <AppointmentsStateContext.Provider value={state}>
-        {children}
-      </AppointmentsStateContext.Provider>
-    </AppointmentsDispatchContext.Provider>
+    <AppointmentsLimitsContext.Provider value={limits}>
+      <AppointmentsDispatchContext.Provider value={dispatch}>
+        <AppointmentsStateContext.Provider value={state}>
+          {children}
+        </AppointmentsStateContext.Provider>
+      </AppointmentsDispatchContext.Provider>
+    </AppointmentsLimitsContext.Provider>
   );
 }
 
@@ -89,4 +124,8 @@ export function useAppointmentsDispatch() {
   const value = useContext(AppointmentsDispatchContext);
   if (!value) throw new Error('useAppointmentsDispatch вызван вне провайдера');
   return value;
+}
+
+export function useAppointmentLimits() {
+  return useContext(AppointmentsLimitsContext);
 }

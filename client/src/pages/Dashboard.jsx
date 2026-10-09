@@ -7,6 +7,7 @@ import {
   setHours,
   useAppointmentsDispatch,
   useAppointmentsState,
+  useAppointmentLimits,
 } from '../context/AppointmentsContext';
 
 export default function Dashboard() {
@@ -15,6 +16,7 @@ export default function Dashboard() {
   const { t } = usePreferences();
   const { items } = useAppointmentsState();
   const dispatch = useAppointmentsDispatch();
+  const limits = useAppointmentLimits();
   const total = items.reduce((sum, item) => sum + item.hours * item.pricePerHour, 0);
 
   function onLogout() {
@@ -51,8 +53,8 @@ export default function Dashboard() {
                 {t.hours}
                 <input
                   type="number"
-                  min="1"
-                  max="8"
+                  min={limits.MIN_HOURS}
+                  max={limits.MAX_HOURS}
                   value={item.hours}
                   onChange={(event) => dispatch(setHours(item.doctorId, event.target.value))}
                 />

@@ -92,4 +92,6 @@ npm run dev
 
 Имя пользователя по-прежнему прокинуто пропсами через `Header → Navigation → UserMenu → UserAvatar`, хотя промежуточные компоненты его не показывают. Переключатели темы и языка этот проп не используют.
 
+Лимиты часов записи (`MIN_HOURS`, `MAX_HOURS`, `MAX_APPOINTMENTS`) — в `config/validation.txt`. Гайды: `docs/WORKFLOW.md`, `docs/ERRORS.md`.
+
 Запуск тот же, что у занятия №3: сервер на порту 3000 и `npm run dev` в каталоге `client`.

@@ -3,7 +3,7 @@
 <section class="card form-card">
   <p class="eyebrow">Только для вошедшего пользователя</p>
   <h1>Новая карточка врача</h1>
-  <p class="lead">После отправки запись попадёт в массив на сервере и появится в общем списке.</p>
+  <p class="lead">После отправки запись сохранится в файл. Лимиты — в config/validation.txt.</p>
 
   <% if (errors.length) { %>
     <ul class="errors">
@@ -13,28 +13,35 @@
     </ul>
   <% } %>
 
-  <form method="post" action="/add">
+  <form method="post" action="/add" novalidate data-validate="doctor"
+    data-max-full-name="<%= limits.MAX_FULL_NAME %>"
+    data-max-specialty="<%= limits.MAX_SPECIALTY %>"
+    data-max-about="<%= limits.MAX_ABOUT %>"
+    data-min-experience="<%= limits.MIN_EXPERIENCE %>"
+    data-max-experience="<%= limits.MAX_EXPERIENCE %>"
+    data-min-price="<%= limits.MIN_PRICE %>"
+    data-max-price="<%= limits.MAX_PRICE %>">
     <label>
       ФИО
-      <input name="fullName" required value="<%= form.fullName || '' %>">
+      <input name="fullName" required maxlength="<%= limits.MAX_FULL_NAME %>" value="<%= form.fullName || '' %>">
     </label>
     <label>
       Специализация
-      <input name="specialty" required value="<%= form.specialty || '' %>">
+      <input name="specialty" required maxlength="<%= limits.MAX_SPECIALTY %>" value="<%= form.specialty || '' %>">
     </label>
     <div class="split">
       <label>
         Стаж, лет
-        <input name="experienceYears" type="number" min="0" required value="<%= form.experienceYears || '' %>">
+        <input name="experienceYears" type="number" min="<%= limits.MIN_EXPERIENCE %>" max="<%= limits.MAX_EXPERIENCE %>" required value="<%= form.experienceYears || '' %>">
       </label>
       <label>
         Стоимость часа, BYN
-        <input name="pricePerHour" type="number" min="0" step="1" required value="<%= form.pricePerHour || '' %>">
+        <input name="pricePerHour" type="number" min="<%= limits.MIN_PRICE %>" max="<%= limits.MAX_PRICE %>" step="1" required value="<%= form.pricePerHour || '' %>">
       </label>
     </div>
     <label>
       О враче
-      <textarea name="about" rows="4"><%= form.about || '' %></textarea>
+      <textarea name="about" rows="4" maxlength="<%= limits.MAX_ABOUT %>"><%= form.about || '' %></textarea>
     </label>
     <button class="btn" type="submit">Добавить</button>
   </form>

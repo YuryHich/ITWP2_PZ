@@ -4,16 +4,19 @@ import { BrowserRouter } from 'react-router-dom';
 import App from './App';
 import { PreferencesProvider } from './context/PreferencesContext';
 import { AppointmentsProvider } from './context/AppointmentsContext';
+import { ErrorModalProvider } from './components/ErrorModal';
 import './index.css';
 
 createRoot(document.getElementById('root')).render(
   <StrictMode>
-    <PreferencesProvider>
-      <AppointmentsProvider>
-        <BrowserRouter>
-          <App />
-        </BrowserRouter>
-      </AppointmentsProvider>
-    </PreferencesProvider>
+    <ErrorModalProvider>
+      <PreferencesProvider>
+        <AppointmentsProvider>
+          <BrowserRouter>
+            <App />
+          </BrowserRouter>
+        </AppointmentsProvider>
+      </PreferencesProvider>
+    </ErrorModalProvider>
   </StrictMode>,
 );

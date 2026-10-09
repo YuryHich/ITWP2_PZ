@@ -1,7 +1,17 @@
   </main>
+  <div class="modal" id="app-modal" hidden aria-hidden="true">
+    <div class="modal-backdrop" data-close-modal></div>
+    <div class="modal-box" role="alertdialog" aria-modal="true" aria-labelledby="app-modal-title">
+      <p class="eyebrow" id="app-modal-code">Ошибка</p>
+      <h2 id="app-modal-title">Проверьте данные</h2>
+      <ul class="modal-list" id="app-modal-list"></ul>
+      <button class="btn" type="button" data-close-modal>Понятно</button>
+    </div>
+  </div>
   <footer class="site-footer">
     <span>MedConnect · онлайн-консультации с врачами</span>
     <span>Страницы собраны на сервере шаблонизатором EJS</span>
   </footer>
+  <script src="/app.js" defer></script>
 </body>
 </html>

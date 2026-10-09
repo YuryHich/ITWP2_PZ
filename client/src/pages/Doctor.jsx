@@ -2,7 +2,8 @@ import { useEffect, useState } from 'react';
 import { Link, Navigate, useNavigate, useParams } from 'react-router-dom';
 import { getJson } from '../api';
 import { usePreferences } from '../context/PreferencesContext';
-import { addItem, useAppointmentsDispatch, useAppointmentsState } from '../context/AppointmentsContext';
+import { addItem, useAppointmentsDispatch, useAppointmentsState, useAppointmentLimits } from '../context/AppointmentsContext';
+import { useErrorModal } from '../components/ErrorModal';
 
 export default function Doctor() {
   const { id } = useParams();
@@ -14,6 +15,8 @@ export default function Doctor() {
   const { items } = useAppointmentsState();
   const { t } = usePreferences();
   const booked = doctor ? items.some((item) => item.doctorId === doctor.id) : false;
+  const { showError } = useErrorModal();
+  const limits = useAppointmentLimits();
 
   useEffect(() => {
     let ignore = false;
@@ -24,8 +27,11 @@ export default function Doctor() {
       .then((body) => { if (!ignore) setDoctor(body.data); })
       .catch((err) => {
         if (ignore) return;
-        if (err.status === 404) setMissing(true);
-        else setError(err.message);
+        if (err.status === 404 || err.status === 400) setMissing(true);
+        else {
+          setError(err.message);
+          showError('Карточка не открылась', [err.message], `Код ${err.status || 500}`);
+        }
       });
     return () => { ignore = true; };
   }, [id]);
@@ -51,7 +57,17 @@ export default function Doctor() {
             <div><dt>Номер</dt><dd>{doctor.id}</dd></div>
           </dl>
           <p className="actions">
-            <button className="btn" type="button" onClick={() => dispatch(addItem(doctor))}>
+            <button
+              className="btn"
+              type="button"
+              onClick={() => {
+                if (!booked && items.length >= limits.MAX_APPOINTMENTS) {
+                  showError('Лимит записей', [`Не больше ${limits.MAX_APPOINTMENTS} врачей.`], 'Код 400');
+                  return;
+                }
+                dispatch(addItem(doctor));
+              }}
+            >
               {booked ? t.booked : t.book}
             </button>
             <Link to="/catalog">Ко всем врачам</Link>

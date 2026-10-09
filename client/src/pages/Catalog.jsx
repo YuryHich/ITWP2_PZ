@@ -2,7 +2,8 @@ import { useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { getJson } from '../api';
 import { usePreferences } from '../context/PreferencesContext';
-import { addItem, useAppointmentsDispatch, useAppointmentsState } from '../context/AppointmentsContext';
+import { addItem, useAppointmentsDispatch, useAppointmentsState, useAppointmentLimits } from '../context/AppointmentsContext';
+import { useErrorModal } from '../components/ErrorModal';
 
 const SORTS = [
   { value: 'fullName', label: 'по имени' },
@@ -18,13 +19,19 @@ export default function Catalog() {
   const dispatch = useAppointmentsDispatch();
   const { items } = useAppointmentsState();
   const { t } = usePreferences();
+  const { showError } = useErrorModal();
+  const limits = useAppointmentLimits();
 
   useEffect(() => {
     let ignore = false;
     setError('');
     getJson(`/api/doctors?sort=${sort}&order=asc&limit=50`)
       .then((body) => { if (!ignore) setDoctors(body.data); })
-      .catch((err) => { if (!ignore) setError(err.message); });
+      .catch((err) => {
+        if (ignore) return;
+        setError(err.message);
+        showError('Каталог недоступен', [err.message], `Код ${err.status || 500}`);
+      });
     return () => { ignore = true; };
   }, [sort]);
 
@@ -55,7 +62,18 @@ export default function Catalog() {
             <p className="meta">{doctor.pricePerHour} BYN / час · рейтинг {Number(doctor.rating).toFixed(1)}</p>
             <p className="actions">
               <Link to={`/catalog/${doctor.id}`}>Подробнее</Link>
-              <button className="btn" type="button" onClick={() => dispatch(addItem(doctor))}>
+              <button
+                className="btn"
+                type="button"
+                onClick={() => {
+                  if (!items.some((item) => item.doctorId === doctor.id)
+                    && items.length >= limits.MAX_APPOINTMENTS) {
+                    showError('Лимит записей', [`Не больше ${limits.MAX_APPOINTMENTS} врачей. Смените MAX_APPOINTMENTS в config/validation.txt.`], 'Код 400');
+                    return;
+                  }
+                  dispatch(addItem(doctor));
+                }}
+              >
                 {items.some((item) => item.doctorId === doctor.id) ? t.booked : t.book}
               </button>
             </p>
