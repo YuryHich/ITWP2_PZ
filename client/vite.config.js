@@ -8,8 +8,20 @@ export default defineConfig({
     proxy: {
       '/api': { target: 'http://localhost:3000', changeOrigin: true },
       '/config': { target: 'http://localhost:3000', changeOrigin: true },
-      '/login': { target: 'http://localhost:3000', changeOrigin: true },
-      '/logout': { target: 'http://localhost:3000', changeOrigin: true },
+      '/login': {
+        target: 'http://localhost:3000',
+        changeOrigin: true,
+        bypass(req) {
+          if (req.method === 'GET' || req.method === 'HEAD') return '/index.html';
+        },
+      },
+      '/logout': {
+        target: 'http://localhost:3000',
+        changeOrigin: true,
+        bypass(req) {
+          if (req.method === 'GET' || req.method === 'HEAD') return '/index.html';
+        },
+      },
     },
   },
 });
