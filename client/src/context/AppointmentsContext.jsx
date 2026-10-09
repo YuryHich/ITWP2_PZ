@@ -1,10 +1,9 @@
 import { createContext, useContext, useEffect, useReducer, useState } from 'react';
-import { getLimits } from '../api';
+import { getLimits, getJson, sendJson } from '../api';
 
 const AppointmentsStateContext = createContext(null);
 const AppointmentsDispatchContext = createContext(null);
 const AppointmentsLimitsContext = createContext({ MIN_HOURS: 1, MAX_HOURS: 8, MAX_APPOINTMENTS: 20 });
-const STORAGE_KEY = 'mc_appointments';
 
 let hourLimits = { MIN_HOURS: 1, MAX_HOURS: 8, MAX_APPOINTMENTS: 20 };
 
@@ -16,80 +15,30 @@ export function setHourLimits(next) {
   };
 }
 
-function clampHours(value) {
-  const num = Number(value);
-  const fallback = hourLimits.MIN_HOURS;
-  if (!Number.isFinite(num)) return fallback;
-  return Math.max(hourLimits.MIN_HOURS, Math.min(hourLimits.MAX_HOURS, num));
-}
-
 export const addItem = (doctor) => ({ type: 'ADD_ITEM', doctor });
-export const removeItem = (doctorId) => ({ type: 'REMOVE_ITEM', doctorId });
-export const setHours = (doctorId, hours) => ({ type: 'SET_HOURS', doctorId, hours });
+export const removeItem = (id) => ({ type: 'REMOVE_ITEM', id });
+export const setHours = (id, hours) => ({ type: 'SET_HOURS', id, hours });
 export const clearAppointments = () => ({ type: 'CLEAR' });
 
-function initAppointments() {
-  try {
-    const raw = JSON.parse(localStorage.getItem(STORAGE_KEY) || '');
-    if (raw && Array.isArray(raw.items)) return raw;
-  } catch {
-    /* при первом запуске хранилище пустое */
-  }
-  return { items: [] };
-}
-
-export function appointmentsReducer(state, action) {
+function appointmentsReducer(state, action) {
   switch (action.type) {
-    case 'ADD_ITEM': {
-      const doctor = action.doctor;
-      const existing = state.items.find((item) => item.doctorId === doctor.id);
-      if (existing) {
-        return {
-          items: state.items.map((item) => (
-            item.doctorId === doctor.id
-              ? { ...item, hours: clampHours(item.hours + 1) }
-              : item
-          )),
-        };
-      }
-      if (state.items.length >= hourLimits.MAX_APPOINTMENTS) {
-        return { ...state, rejected: 'MAX_APPOINTMENTS' };
-      }
-      return {
-        items: [
-          ...state.items,
-          {
-            doctorId: doctor.id,
-            doctorName: doctor.fullName,
-            specialty: doctor.specialty,
-            pricePerHour: doctor.pricePerHour,
-            hours: hourLimits.MIN_HOURS,
-          },
-        ],
-        rejected: null,
-      };
-    }
-    case 'REMOVE_ITEM':
-      return { items: state.items.filter((item) => item.doctorId !== action.doctorId), rejected: null };
-    case 'SET_HOURS': {
-      const hours = clampHours(action.hours);
-      return {
-        items: state.items.map((item) => (
-          item.doctorId === action.doctorId ? { ...item, hours } : item
-        )),
-        rejected: null,
-      };
-    }
-    case 'CLEAR':
-      return { items: [], rejected: null };
+    case 'HYDRATE':
+      return { items: action.items || [], rejected: null };
+    case 'REJECT':
+      return { ...state, rejected: action.reason || 'ERROR' };
     default:
       return state;
   }
 }
 
 export function AppointmentsProvider({ children }) {
-  const [state, dispatch] = useReducer(appointmentsReducer, undefined, initAppointments);
+  const [state, dispatch] = useReducer(appointmentsReducer, { items: [], rejected: null });
   const [limits, setLimits] = useState(hourLimits);
+
+  async function reload() {
+    const body = await getJson('/api/appointments');
+    dispatch({ type: 'HYDRATE', items: body.data || [] });
+  }
 
   useEffect(() => {
     getLimits().then((next) => {
@@ -97,15 +46,39 @@ export function AppointmentsProvider({ children }) {
       setHourLimits(next);
       setLimits({ ...hourLimits });
     });
+    reload().catch(() => dispatch({ type: 'HYDRATE', items: [] }));
   }, []);
 
-  useEffect(() => {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify({ items: state.items }));
-  }, [state]);
+  async function run(action) {
+    try {
+      if (action.type === 'ADD_ITEM') {
+        const body = await sendJson('/api/appointments', 'POST', { doctorId: action.doctor.id });
+        dispatch({ type: 'HYDRATE', items: body.data || [] });
+        return;
+      }
+      if (action.type === 'REMOVE_ITEM') {
+        await sendJson(`/api/appointments/${action.id}`, 'DELETE');
+        await reload();
+        return;
+      }
+      if (action.type === 'SET_HOURS') {
+        const body = await sendJson(`/api/appointments/${action.id}`, 'PATCH', { hours: action.hours });
+        dispatch({ type: 'HYDRATE', items: body.data || [] });
+        return;
+      }
+      if (action.type === 'CLEAR') {
+        await sendJson('/api/appointments', 'DELETE');
+        dispatch({ type: 'HYDRATE', items: [] });
+      }
+    } catch (err) {
+      dispatch({ type: 'REJECT', reason: err.message });
+      throw err;
+    }
+  }
 
   return (
     <AppointmentsLimitsContext.Provider value={limits}>
-      <AppointmentsDispatchContext.Provider value={dispatch}>
+      <AppointmentsDispatchContext.Provider value={run}>
         <AppointmentsStateContext.Provider value={state}>
           {children}
         </AppointmentsStateContext.Provider>

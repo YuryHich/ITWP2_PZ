@@ -44,7 +44,7 @@ export default function Dashboard() {
       {items.length > 0 && (
         <ul className="appointments">
           {items.map((item) => (
-            <li key={item.doctorId}>
+            <li key={item.id}>
               <div>
                 <strong>{item.doctorName}</strong>
                 <span>{item.specialty} · {item.pricePerHour} BYN</span>
@@ -56,10 +56,10 @@ export default function Dashboard() {
                   min={limits.MIN_HOURS}
                   max={limits.MAX_HOURS}
                   value={item.hours}
-                  onChange={(event) => dispatch(setHours(item.doctorId, event.target.value))}
+                  onChange={(event) => dispatch(setHours(item.id, event.target.value))}
                 />
               </label>
-              <button className="btn btn-ghost" type="button" onClick={() => dispatch(removeItem(item.doctorId))}>
+              <button className="btn btn-ghost" type="button" onClick={() => dispatch(removeItem(item.id))}>
                 {t.remove}
               </button>
             </li>

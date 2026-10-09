@@ -1,3 +1,4 @@
+require('dotenv').config();
 const path = require('path');
 const express = require('express');
 const requestLogger = require('./middleware/logger');
@@ -11,6 +12,8 @@ const pages = require('./routes/pages');
 const doctorsApi = require('./routes/api/doctors');
 const consultationsApi = require('./routes/api/consultations');
 const reviewsApi = require('./routes/api/reviews');
+const appointmentsApi = require('./routes/api/appointments');
+const store = require('./data/store');
 const swaggerUi = require('swagger-ui-express');
 const openapi = require('./docs/openapi');
 const createRateLimit = require('./middleware/rateLimit');
@@ -45,6 +48,7 @@ app.use(express.urlencoded({ extended: false, limit: bodyLimit, parameterLimit: 
 app.use(express.json({ limit: bodyLimit, strict: true }));
 app.use((req, res, next) => {
   res.setHeader('Access-Control-Allow-Origin', 'http://localhost:5173');
+  res.setHeader('Access-Control-Allow-Credentials', 'true');
   res.setHeader('Access-Control-Allow-Methods', 'GET,POST,PUT,PATCH,DELETE,OPTIONS');
   res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization');
   if (req.method === 'OPTIONS') return res.sendStatus(204);
@@ -66,6 +70,7 @@ app.get('/api', (req, res) => {
       doctors: '/api/doctors',
       consultations: '/api/consultations',
       reviews: '/api/reviews',
+      appointments: '/api/appointments',
       docs: '/api-docs',
     },
   });
@@ -77,6 +82,7 @@ app.use('/api', (req, res, next) => {
 app.use('/api/doctors', doctorsApi);
 app.use('/api/consultations', consultationsApi);
 app.use('/api/reviews', reviewsApi);
+app.use('/api/appointments', appointmentsApi);
 app.use('/api-docs', swaggerUi.serve, swaggerUi.setup(openapi, { customSiteTitle: 'MedConnect API' }));
 app.use(pages);
 
@@ -84,9 +90,16 @@ app.use(notFound);
 app.use(errorHandler);
 
 if (require.main === module) {
-  app.listen(PORT, () => {
-    writeLog(`MedConnect слушает http://localhost:${PORT}`);
-  });
+  store.initDatabase()
+    .then(() => {
+      app.listen(PORT, () => {
+        writeLog(`MedConnect слушает http://localhost:${PORT}`);
+      });
+    })
+    .catch((err) => {
+      writeLog(`Нет соединения с PostgreSQL: ${err.message}`);
+      process.exit(1);
+    });
 }
 
 module.exports = app;

@@ -6,11 +6,21 @@
   "scripts": {
     "start": "node server.js",
     "dev": "node server.js",
-    "client": "npm run dev --prefix client"
+    "client": "npm run dev --prefix client",
+    "db:up": "docker compose up -d",
+    "db:migrate": "npx sequelize-cli db:migrate",
+    "db:seed": "npx sequelize-cli db:seed:all"
   },
   "dependencies": {
+    "dotenv": "^16.4.7",
     "ejs": "^3.1.10",
     "express": "^4.21.2",
+    "pg": "^8.13.1",
+    "pg-hstore": "^2.3.4",
+    "sequelize": "^6.37.5",
     "swagger-ui-express": "^5.0.1"
+  },
+  "devDependencies": {
+    "sequelize-cli": "^6.6.2"
   }
 }

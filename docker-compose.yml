@@ -1,0 +1,32 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: medconnect-pz-pg
+    environment:
+      POSTGRES_USER: medconnect
+      POSTGRES_PASSWORD: medconnect
+      POSTGRES_DB: medconnect_pz
+    ports:
+      - "5433:5432"
+    volumes:
+      - medconnect_pz_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U medconnect -d medconnect_pz"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  pgadmin:
+    image: dpage/pgadmin4:latest
+    container_name: medconnect-pz-pgadmin
+    environment:
+      PGADMIN_DEFAULT_EMAIL: admin@medconnect.by
+      PGADMIN_DEFAULT_PASSWORD: medconnect
+    ports:
+      - "5051:80"
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+volumes:
+  medconnect_pz_pgdata:

@@ -88,7 +88,7 @@ npm run dev
 
 Поверх маршрутов добавлены два независимых контекста.
 
-Тема и язык живут в `PreferencesProvider` и сохраняются в `localStorage` под ключом `mc_prefs`. Записи на консультацию считает `appointmentsReducer`: добавить врача, увеличить число часов, убрать запись, очистить список. Состояние пишется в `mc_appointments`.
+Тема и язык живут в `PreferencesProvider` и сохраняются в `localStorage` под ключом `mc_prefs`. Записи на консультацию и каталог врачей хранит PostgreSQL через Sequelize. Контейнеры: `docker compose up -d` (Postgres на порту 5433, pgAdmin на http://localhost:5051). Затем `copy .env.example .env`, `npm run db:migrate` и `npm run db:seed`.
 
 Имя пользователя по-прежнему прокинуто пропсами через `Header → Navigation → UserMenu → UserAvatar`, хотя промежуточные компоненты его не показывают. Переключатели темы и языка этот проп не используют.
 

@@ -30,6 +30,7 @@ export default function Login() {
       return;
     }
     login(value);
+    fetch('/login', { method: 'POST', credentials: 'include' }).catch(() => {});
     const destination = location.state?.from || '/dashboard';
     navigate(destination, { replace: true });
   }

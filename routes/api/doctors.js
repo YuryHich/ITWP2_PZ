@@ -11,54 +11,54 @@ function ensureFields(fields) {
   return fields;
 }
 
-router.get('/', neverCrash((req, res) => {
-  res.json(store.queryDoctors(req.query));
+router.get('/', neverCrash(async (req, res) => {
+  res.json(await store.queryDoctors(req.query));
 }));
 
-router.get('/:id/consultations', neverCrash((req, res, next) => {
+router.get('/:id/consultations', neverCrash(async (req, res, next) => {
   requireId(req.params.id, 'id');
-  const doctor = store.findDoctor(req.params.id);
+  const doctor = await store.findDoctor(req.params.id);
   if (!doctor) return next(httpError(404, 'Врач не найден'));
-  res.json({ data: store.consultationsOf(doctor.id) });
+  res.json({ data: await store.consultationsOf(doctor.id) });
 }));
 
-router.get('/:id/reviews', neverCrash((req, res, next) => {
+router.get('/:id/reviews', neverCrash(async (req, res, next) => {
   requireId(req.params.id, 'id');
-  const doctor = store.findDoctor(req.params.id);
+  const doctor = await store.findDoctor(req.params.id);
   if (!doctor) return next(httpError(404, 'Врач не найден'));
-  res.json({ data: store.reviewsOf(doctor.id) });
+  res.json({ data: await store.reviewsOf(doctor.id) });
 }));
 
-router.get('/:id', neverCrash((req, res, next) => {
+router.get('/:id', neverCrash(async (req, res, next) => {
   requireId(req.params.id, 'id');
-  const doctor = store.findDoctor(req.params.id);
+  const doctor = await store.findDoctor(req.params.id);
   if (!doctor) return next(httpError(404, 'Врач не найден'));
   res.json({ data: doctor });
 }));
 
-router.post('/', requireApiAuth, neverCrash((req, res) => {
+router.post('/', requireApiAuth, neverCrash(async (req, res) => {
   const fields = parseDoctor(req.body, { partial: false });
-  const doctor = store.insertDoctor(fields);
+  const doctor = await store.insertDoctor(fields);
   res.status(201).location(`/api/doctors/${doctor.id}`).json({ data: doctor });
 }));
 
-router.put('/:id', requireApiAuth, neverCrash((req, res, next) => {
+router.put('/:id', requireApiAuth, neverCrash(async (req, res, next) => {
   requireId(req.params.id, 'id');
-  if (!store.findDoctor(req.params.id)) return next(httpError(404, 'Врач не найден'));
+  if (!(await store.findDoctor(req.params.id))) return next(httpError(404, 'Врач не найден'));
   const fields = parseDoctor(req.body, { partial: false });
-  res.json({ data: store.replaceDoctor(req.params.id, fields) });
+  res.json({ data: await store.replaceDoctor(req.params.id, fields) });
 }));
 
-router.patch('/:id', requireApiAuth, neverCrash((req, res, next) => {
+router.patch('/:id', requireApiAuth, neverCrash(async (req, res, next) => {
   requireId(req.params.id, 'id');
-  if (!store.findDoctor(req.params.id)) return next(httpError(404, 'Врач не найден'));
+  if (!(await store.findDoctor(req.params.id))) return next(httpError(404, 'Врач не найден'));
   const fields = ensureFields(parseDoctor(req.body, { partial: true }));
-  res.json({ data: store.patchDoctor(req.params.id, fields) });
+  res.json({ data: await store.patchDoctor(req.params.id, fields) });
 }));
 
-router.delete('/:id', requireApiAuth, neverCrash((req, res, next) => {
+router.delete('/:id', requireApiAuth, neverCrash(async (req, res, next) => {
   requireId(req.params.id, 'id');
-  const result = store.removeDoctor(req.params.id);
+  const result = await store.removeDoctor(req.params.id);
   if (result === 'missing') return next(httpError(404, 'Врач не найден'));
   res.status(204).end();
 }));

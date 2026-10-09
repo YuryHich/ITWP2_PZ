@@ -1,56 +1,7 @@
-const fs = require('fs');
-const path = require('path');
+const { Op } = require('sequelize');
+const { sequelize, Doctor, Consultation, Review, Appointment } = require('../models');
 const { getValidation } = require('../config/loadValidation');
 const { httpError } = require('../lib/httpError');
-const { writeError } = require('../lib/fileLog');
-
-const SEED_FILE = path.join(__dirname, 'seed.json');
-const DEFAULT_STORE = path.join(__dirname, 'store.json');
-
-let doctors = [];
-let consultations = [];
-let reviews = [];
-const nextId = { doctors: 1, consultations: 1, reviews: 1 };
-
-function storeFile() {
-  return process.env.STORE_PATH || DEFAULT_STORE;
-}
-
-function persist() {
-  const file = storeFile();
-  const payload = `${JSON.stringify({ doctors, consultations, reviews, nextId }, null, 2)}\n`;
-  const tmp = `${file}.tmp`;
-  fs.writeFileSync(tmp, payload, 'utf8');
-  try {
-    fs.renameSync(tmp, file);
-  } catch (err) {
-    fs.copyFileSync(tmp, file);
-    try { fs.unlinkSync(tmp); } catch (e) { /* ignore */ }
-  }
-}
-
-function loadFromDisk() {
-  const file = storeFile();
-  try {
-    if (!fs.existsSync(file)) fs.copyFileSync(SEED_FILE, file);
-    const data = JSON.parse(fs.readFileSync(file, 'utf8'));
-    if (!Array.isArray(data.doctors) || !Array.isArray(data.consultations) || !Array.isArray(data.reviews)) {
-      throw new Error('неполный снимок');
-    }
-    doctors = data.doctors;
-    consultations = data.consultations;
-    reviews = data.reviews;
-    Object.assign(nextId, data.nextId || {});
-  } catch (err) {
-    writeError(`[store] ${err.message}. Берём seed.`);
-    const seed = JSON.parse(fs.readFileSync(SEED_FILE, 'utf8'));
-    doctors = seed.doctors;
-    consultations = seed.consultations;
-    reviews = seed.reviews;
-    Object.assign(nextId, seed.nextId);
-    persist();
-  }
-}
 
 function parseId(raw) {
   const { MAX_ID } = getValidation();
@@ -63,7 +14,34 @@ function parseId(raw) {
   return id;
 }
 
-function paginate(items, query, sortFields) {
+function plainDoctor(row) {
+  if (!row) return null;
+  const item = row.get ? row.get({ plain: true }) : { ...row };
+  delete item.createdAt;
+  delete item.updatedAt;
+  item.pricePerHour = Number(item.pricePerHour);
+  item.rating = Number(item.rating);
+  return item;
+}
+
+function plainConsultation(row) {
+  if (!row) return null;
+  const item = row.get ? row.get({ plain: true }) : { ...row };
+  delete item.createdAt;
+  delete item.updatedAt;
+  item.price = Number(item.price);
+  return item;
+}
+
+function plainReview(row) {
+  if (!row) return null;
+  const item = row.get ? row.get({ plain: true }) : { ...row };
+  delete item.createdAt;
+  delete item.updatedAt;
+  return item;
+}
+
+function parseListQuery(query, sortFields) {
   const limits = getValidation();
   const details = [];
   if (query.page != null && String(query.page) !== '' && !/^[1-9]\d{0,5}$/.test(String(query.page))) {
@@ -82,102 +60,100 @@ function paginate(items, query, sortFields) {
     details.push(`q: не длиннее ${limits.QUERY_Q_MAX} символов`);
   }
   if (details.length) throw httpError(400, 'Некорректные query-параметры', details);
-
   const page = Math.min(limits.PAGE_MAX, Math.max(1, parseInt(query.page, 10) || 1));
   const limit = Math.min(limits.LIMIT_MAX, Math.max(1, parseInt(query.limit, 10) || 10));
   const sort = sortFields.includes(query.sort) ? query.sort : 'id';
-  const dir = query.order === 'desc' ? -1 : 1;
-  const sorted = [...items].sort((a, b) => {
-    if (a[sort] < b[sort]) return -1 * dir;
-    if (a[sort] > b[sort]) return 1 * dir;
-    return 0;
+  const order = query.order === 'desc' ? 'DESC' : 'ASC';
+  return { page, limit, sort, order, offset: (page - 1) * limit };
+}
+
+async function listDoctors() {
+  const rows = await Doctor.findAll({ order: [['id', 'ASC']] });
+  return rows.map(plainDoctor);
+}
+
+async function findDoctor(id) {
+  const parsed = parseId(id);
+  if (parsed == null) return null;
+  return plainDoctor(await Doctor.findByPk(parsed));
+}
+
+async function queryDoctors(query) {
+  const { page, limit, sort, order, offset } = parseListQuery(
+    query,
+    ['id', 'fullName', 'pricePerHour', 'rating', 'experienceYears'],
+  );
+  const where = {};
+  if (query.specialty) where.specialty = query.specialty;
+  if (query.q) {
+    const needle = `%${String(query.q)}%`;
+    where[Op.or] = [
+      { fullName: { [Op.iLike]: needle } },
+      { specialty: { [Op.iLike]: needle } },
+    ];
+  }
+  const result = await Doctor.findAndCountAll({
+    where,
+    order: [[sort, order]],
+    limit,
+    offset,
   });
-  const start = (page - 1) * limit;
   return {
-    data: sorted.slice(start, start + limit),
-    meta: { page, limit, total: sorted.length },
+    data: result.rows.map(plainDoctor),
+    meta: { page, limit, total: result.count },
   };
 }
 
-function findDoctor(id) {
-  const parsed = parseId(id);
-  if (parsed == null) return null;
-  return doctors.find((doctor) => doctor.id === parsed) || null;
-}
-
-function listDoctors() {
-  return doctors;
-}
-
-function queryDoctors(query) {
-  let items = [...doctors];
-  if (query.specialty) {
-    const specialty = String(query.specialty).toLowerCase();
-    items = items.filter((doctor) => doctor.specialty.toLowerCase() === specialty);
-  }
-  if (query.q) {
-    const needle = String(query.q).toLowerCase();
-    items = items.filter((doctor) =>
-      doctor.fullName.toLowerCase().includes(needle) || doctor.specialty.toLowerCase().includes(needle));
-  }
-  return paginate(items, query, ['id', 'fullName', 'pricePerHour', 'rating', 'experienceYears']);
-}
-
-function insertDoctor(fields) {
+async function insertDoctor(fields) {
   const limits = getValidation();
-  if (doctors.length >= limits.MAX_DOCTORS) {
+  const count = await Doctor.count();
+  if (count >= limits.MAX_DOCTORS) {
     throw httpError(400, `В каталоге уже ${limits.MAX_DOCTORS} врачей. Поднимите MAX_DOCTORS в config/validation.txt.`);
   }
-  const doctor = {
-    id: nextId.doctors,
+  const row = await Doctor.create({
     fullName: fields.fullName,
     specialty: fields.specialty,
     experienceYears: fields.experienceYears,
     pricePerHour: fields.pricePerHour,
     rating: fields.rating ?? 0,
     about: fields.about || '',
-  };
-  nextId.doctors += 1;
-  doctors.push(doctor);
-  persist();
-  return doctor;
+  });
+  return plainDoctor(row);
 }
 
-function replaceDoctor(id, fields) {
-  const doctor = findDoctor(id);
-  doctor.fullName = fields.fullName;
-  doctor.specialty = fields.specialty;
-  doctor.experienceYears = fields.experienceYears;
-  doctor.pricePerHour = fields.pricePerHour;
-  doctor.about = fields.about || '';
-  if (fields.rating != null) doctor.rating = fields.rating;
-  persist();
-  return doctor;
+async function replaceDoctor(id, fields) {
+  const row = await Doctor.findByPk(parseId(id));
+  await row.update({
+    fullName: fields.fullName,
+    specialty: fields.specialty,
+    experienceYears: fields.experienceYears,
+    pricePerHour: fields.pricePerHour,
+    about: fields.about || '',
+    rating: fields.rating != null ? fields.rating : row.rating,
+  });
+  return plainDoctor(row);
 }
 
-function patchDoctor(id, fields) {
-  const doctor = findDoctor(id);
-  Object.assign(doctor, fields);
-  persist();
-  return doctor;
+async function patchDoctor(id, fields) {
+  const row = await Doctor.findByPk(parseId(id));
+  await row.update(fields);
+  return plainDoctor(row);
 }
 
-function removeDoctor(id) {
+async function removeDoctor(id) {
   const parsed = parseId(id);
-  const index = doctors.findIndex((doctor) => doctor.id === parsed);
-  if (index === -1) return 'missing';
-  const doctorId = doctors[index].id;
-  const busy = consultations.some((item) => item.doctorId === doctorId)
-    || reviews.some((item) => item.doctorId === doctorId);
+  const row = await Doctor.findByPk(parsed);
+  if (!row) return 'missing';
+  const busy = (await Consultation.count({ where: { doctorId: parsed } }))
+    + (await Review.count({ where: { doctorId: parsed } }));
   if (busy) {
     throw httpError(409, 'Нельзя удалить врача, пока к нему привязаны консультации или отзывы');
   }
-  doctors.splice(index, 1);
-  persist();
+  await row.destroy();
   return 'deleted';
 }
 
-function addDoctor(input) {
+async function addDoctor(input) {
   const errors = [];
   const limits = getValidation();
   const fullName = String(input.fullName || '').trim();
@@ -200,155 +176,209 @@ function addDoctor(input) {
   if (about.length > limits.MAX_ABOUT) errors.push(`Описание не длиннее ${limits.MAX_ABOUT} символов`);
   if (errors.length) return { errors };
 
-  const doctor = insertDoctor({ fullName, specialty, about, experienceYears, pricePerHour });
+  const doctor = await insertDoctor({ fullName, specialty, about, experienceYears, pricePerHour });
   return { doctor, errors: [] };
 }
 
-function findConsultation(id) {
+async function findConsultation(id) {
   const parsed = parseId(id);
   if (parsed == null) return null;
-  return consultations.find((item) => item.id === parsed) || null;
+  return plainConsultation(await Consultation.findByPk(parsed));
 }
 
-function consultationsOf(doctorId) {
-  return consultations.filter((item) => item.doctorId === Number(doctorId));
+async function consultationsOf(doctorId) {
+  const rows = await Consultation.findAll({ where: { doctorId: Number(doctorId) }, order: [['id', 'ASC']] });
+  return rows.map(plainConsultation);
 }
 
-function queryConsultations(query) {
-  let items = [...consultations];
+async function queryConsultations(query) {
+  const { page, limit, sort, order, offset } = parseListQuery(query, ['id', 'date', 'price', 'patientName']);
+  const where = {};
   if (query.doctorId) {
     const id = parseId(String(query.doctorId));
     if (id == null) throw httpError(400, 'Некорректные query-параметры', ['doctorId: целое положительное число']);
-    items = items.filter((item) => item.doctorId === id);
+    where.doctorId = id;
   }
   if (query.status) {
     if (!['scheduled', 'completed', 'cancelled'].includes(String(query.status))) {
       throw httpError(400, 'Некорректные query-параметры', ['status: scheduled, completed или cancelled']);
     }
-    items = items.filter((item) => item.status === query.status);
+    where.status = query.status;
   }
-  if (query.q) {
-    const needle = String(query.q).toLowerCase();
-    items = items.filter((item) => item.patientName.toLowerCase().includes(needle));
-  }
-  return paginate(items, query, ['id', 'date', 'price', 'patientName']);
+  if (query.q) where.patientName = { [Op.iLike]: `%${String(query.q)}%` };
+  const result = await Consultation.findAndCountAll({ where, order: [[sort, order]], limit, offset });
+  return { data: result.rows.map(plainConsultation), meta: { page, limit, total: result.count } };
 }
 
-function insertConsultation(fields) {
+async function insertConsultation(fields) {
   const limits = getValidation();
-  if (consultations.length >= limits.MAX_CONSULTATIONS) {
+  if ((await Consultation.count()) >= limits.MAX_CONSULTATIONS) {
     throw httpError(400, `Уже ${limits.MAX_CONSULTATIONS} консультаций. Поднимите MAX_CONSULTATIONS в config/validation.txt.`);
   }
-  const item = { id: nextId.consultations, status: 'scheduled', ...fields };
-  nextId.consultations += 1;
-  consultations.push(item);
-  persist();
-  return item;
+  const row = await Consultation.create({ status: 'scheduled', ...fields });
+  return plainConsultation(row);
 }
 
-function replaceConsultation(id, fields) {
-  const item = findConsultation(id);
-  Object.assign(item, fields, { id: item.id });
-  persist();
-  return item;
+async function replaceConsultation(id, fields) {
+  const row = await Consultation.findByPk(parseId(id));
+  await row.update({ ...fields, id: row.id });
+  return plainConsultation(row);
 }
 
-function patchConsultation(id, fields) {
+async function patchConsultation(id, fields) {
   return replaceConsultation(id, fields);
 }
 
-function removeConsultation(id) {
-  const parsed = parseId(id);
-  const index = consultations.findIndex((item) => item.id === parsed);
-  if (index === -1) return 'missing';
-  consultations.splice(index, 1);
-  persist();
+async function removeConsultation(id) {
+  const row = await Consultation.findByPk(parseId(id));
+  if (!row) return 'missing';
+  await row.destroy();
   return 'deleted';
 }
 
-function cancelConsultation(id) {
-  const item = findConsultation(id);
-  if (!item) return null;
-  item.status = 'cancelled';
-  persist();
-  return item;
+async function cancelConsultation(id) {
+  const row = await Consultation.findByPk(parseId(id));
+  if (!row) return null;
+  await row.update({ status: 'cancelled' });
+  return plainConsultation(row);
 }
 
-function findReview(id) {
+async function findReview(id) {
   const parsed = parseId(id);
   if (parsed == null) return null;
-  return reviews.find((item) => item.id === parsed) || null;
+  return plainReview(await Review.findByPk(parsed));
 }
 
-function reviewsOf(doctorId) {
-  return reviews.filter((item) => item.doctorId === Number(doctorId));
+async function reviewsOf(doctorId) {
+  const rows = await Review.findAll({ where: { doctorId: Number(doctorId) }, order: [['id', 'ASC']] });
+  return rows.map(plainReview);
 }
 
-function refreshRating(doctorId) {
-  const doctor = findDoctor(doctorId);
+async function refreshRating(doctorId) {
+  const doctor = await Doctor.findByPk(doctorId);
   if (!doctor) return;
-  const list = reviewsOf(doctorId);
+  const list = await Review.findAll({ where: { doctorId } });
   if (!list.length) {
-    doctor.rating = 0;
-    persist();
+    await doctor.update({ rating: 0 });
     return;
   }
   const average = list.reduce((sum, item) => sum + item.rating, 0) / list.length;
-  doctor.rating = Math.round(average * 10) / 10;
-  persist();
+  await doctor.update({ rating: Math.round(average * 10) / 10 });
 }
 
-function queryReviews(query) {
-  let items = [...reviews];
+async function queryReviews(query) {
+  const { page, limit, sort, order, offset } = parseListQuery(query, ['id', 'rating', 'author']);
+  const where = {};
   if (query.doctorId) {
     const id = parseId(String(query.doctorId));
     if (id == null) throw httpError(400, 'Некорректные query-параметры', ['doctorId: целое положительное число']);
-    items = items.filter((item) => item.doctorId === id);
+    where.doctorId = id;
   }
-  return paginate(items, query, ['id', 'rating', 'author']);
+  const result = await Review.findAndCountAll({ where, order: [[sort, order]], limit, offset });
+  return { data: result.rows.map(plainReview), meta: { page, limit, total: result.count } };
 }
 
-function insertReview(fields) {
+async function insertReview(fields) {
   const limits = getValidation();
-  if (reviews.length >= limits.MAX_REVIEWS) {
+  if ((await Review.count()) >= limits.MAX_REVIEWS) {
     throw httpError(400, `Уже ${limits.MAX_REVIEWS} отзывов. Поднимите MAX_REVIEWS в config/validation.txt.`);
   }
-  const item = { id: nextId.reviews, ...fields };
-  nextId.reviews += 1;
-  reviews.push(item);
-  refreshRating(item.doctorId);
-  return item;
+  const row = await Review.create(fields);
+  await refreshRating(row.doctorId);
+  return plainReview(row);
 }
 
-function replaceReview(id, fields) {
-  const item = findReview(id);
-  const previousDoctorId = item.doctorId;
-  Object.assign(item, fields, { id: item.id });
-  refreshRating(previousDoctorId);
-  if (item.doctorId !== previousDoctorId) refreshRating(item.doctorId);
-  persist();
-  return item;
+async function replaceReview(id, fields) {
+  const row = await Review.findByPk(parseId(id));
+  const previousDoctorId = row.doctorId;
+  await row.update({ ...fields, id: row.id });
+  await refreshRating(previousDoctorId);
+  if (row.doctorId !== previousDoctorId) await refreshRating(row.doctorId);
+  return plainReview(row);
 }
 
-function patchReview(id, fields) {
+async function patchReview(id, fields) {
   return replaceReview(id, fields);
 }
 
-function removeReview(id) {
-  const parsed = parseId(id);
-  const index = reviews.findIndex((item) => item.id === parsed);
-  if (index === -1) return 'missing';
-  const doctorId = reviews[index].doctorId;
-  reviews.splice(index, 1);
-  refreshRating(doctorId);
+async function removeReview(id) {
+  const row = await Review.findByPk(parseId(id));
+  if (!row) return 'missing';
+  const doctorId = row.doctorId;
+  await row.destroy();
+  await refreshRating(doctorId);
   return 'deleted';
 }
 
-loadFromDisk();
-for (const doctor of doctors) refreshRating(doctor.id);
+async function listAppointments() {
+  const rows = await Appointment.findAll({
+    include: [{ model: Doctor, as: 'doctor' }],
+    order: [['id', 'ASC']],
+  });
+  return rows.map((row) => {
+    const item = row.get({ plain: true });
+    const doctor = item.doctor || {};
+    return {
+      id: item.id,
+      doctorId: item.doctorId,
+      hours: item.hours,
+      doctorName: doctor.fullName,
+      specialty: doctor.specialty,
+      pricePerHour: Number(doctor.pricePerHour || 0),
+    };
+  });
+}
+
+async function addAppointment(doctorId, hours) {
+  const limits = getValidation();
+  const doctor = await findDoctor(doctorId);
+  if (!doctor) throw httpError(404, 'Врач не найден');
+  const existing = await Appointment.findOne({ where: { doctorId: doctor.id } });
+  if (existing) {
+    const nextHours = Math.min(limits.MAX_HOURS, existing.hours + 1);
+    await existing.update({ hours: nextHours });
+    return listAppointments();
+  }
+  const count = await Appointment.count();
+  if (count >= limits.MAX_APPOINTMENTS) {
+    throw httpError(400, `Не больше ${limits.MAX_APPOINTMENTS} записей. Поднимите MAX_APPOINTMENTS в config/validation.txt.`);
+  }
+  await Appointment.create({
+    doctorId: doctor.id,
+    hours: hours || limits.MIN_HOURS,
+  });
+  return listAppointments();
+}
+
+async function setAppointmentHours(id, hours) {
+  const limits = getValidation();
+  const row = await Appointment.findByPk(parseId(id));
+  if (!row) throw httpError(404, 'Запись не найдена');
+  const value = Number(hours);
+  const clamped = Math.max(limits.MIN_HOURS, Math.min(limits.MAX_HOURS, Number.isFinite(value) ? value : limits.MIN_HOURS));
+  await row.update({ hours: clamped });
+  return listAppointments();
+}
+
+async function removeAppointment(id) {
+  const row = await Appointment.findByPk(parseId(id));
+  if (!row) return 'missing';
+  await row.destroy();
+  return 'deleted';
+}
+
+async function clearAppointments() {
+  await Appointment.destroy({ where: {} });
+  return [];
+}
+
+async function initDatabase() {
+  await sequelize.authenticate();
+}
 
 module.exports = {
   parseId,
+  initDatabase,
   listDoctors,
   findDoctor,
   queryDoctors,
@@ -372,4 +402,9 @@ module.exports = {
   replaceReview,
   patchReview,
   removeReview,
+  listAppointments,
+  addAppointment,
+  setAppointmentHours,
+  removeAppointment,
+  clearAppointments,
 };

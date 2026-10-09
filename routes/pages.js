@@ -6,24 +6,24 @@ const { neverCrash, httpError } = require('../lib/httpError');
 
 const router = express.Router();
 
-router.get('/', neverCrash((req, res) => {
+router.get('/', neverCrash(async (req, res) => {
   res.render('index', {
     title: 'Врачи',
-    doctors: store.listDoctors(),
+    doctors: await store.listDoctors(),
   });
 }));
 
-router.get('/item/:id', neverCrash((req, res, next) => {
+router.get('/item/:id', neverCrash(async (req, res, next) => {
   if (store.parseId(req.params.id) == null) {
     return next(httpError(400, 'Идентификатор врача должен быть целым положительным числом без ведущих нулей.'));
   }
-  const doctor = store.findDoctor(req.params.id);
+  const doctor = await store.findDoctor(req.params.id);
   if (!doctor) return next(httpError(404, 'Карточка врача с таким идентификатором не найдена.'));
   res.render('item', {
     title: doctor.fullName,
     doctor,
-    consultations: store.consultationsOf(doctor.id),
-    reviews: store.reviewsOf(doctor.id),
+    consultations: await store.consultationsOf(doctor.id),
+    reviews: await store.reviewsOf(doctor.id),
   });
 }));
 
@@ -31,8 +31,8 @@ router.get('/add', requireAuth, neverCrash((req, res) => {
   res.render('add', { title: 'Новая карточка', form: {}, errors: [] });
 }));
 
-router.post('/add', requireAuth, trimBody, neverCrash((req, res) => {
-  const { doctor, errors } = store.addDoctor(req.body);
+router.post('/add', requireAuth, trimBody, neverCrash(async (req, res) => {
+  const { doctor, errors } = await store.addDoctor(req.body);
   if (errors.length) {
     return res.status(400).render('add', {
       title: 'Новая карточка',
