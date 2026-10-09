@@ -1,17 +1,16 @@
-/**
- * Логирует метод, URL и момент запроса, а после ответа — код и длительность.
- * Подключается первым, чтобы в журнал попадали и страницы, и статика.
- */
+const { writeLog } = require('../lib/fileLog');
+const { getValidation } = require('../config/loadValidation');
+
 function requestLogger(req, res, next) {
   const startedAt = Date.now();
   const stamp = new Date().toISOString();
-  console.log(`[${stamp}] ${req.method} ${req.originalUrl}`);
-
+  const max = getValidation().LOG_URL_MAX;
+  const url = String(req.originalUrl || '').slice(0, max);
+  const method = String(req.method || 'GET').slice(0, 12);
+  writeLog(`[${stamp}] ${method} ${url}`);
   res.on('finish', () => {
-    const ms = Date.now() - startedAt;
-    console.log(`[${new Date().toISOString()}] ${req.method} ${req.originalUrl} -> ${res.statusCode} (${ms} мс)`);
+    writeLog(`[${new Date().toISOString()}] ${method} ${url} -> ${res.statusCode} (${Date.now() - startedAt} мс)`);
   });
-
   next();
 }
 
