@@ -23,7 +23,9 @@ export default function Navigation({ userName }) {
       <nav className="nav">
         <NavLink to="/" end className={linkClass}>{t.home}</NavLink>
         <NavLink to="/catalog" className={linkClass}>{t.catalog}</NavLink>
+        <NavLink to="/add" className={linkClass}>{t.add}</NavLink>
         <NavLink to="/about" className={linkClass}>{t.about}</NavLink>
+        <a href="/api-docs" className="nav-link">{t.api}</a>
         {user
           ? <NavLink to="/dashboard" className={linkClass}>{t.dashboard}</NavLink>
           : <NavLink to="/login" className={linkClass}>{t.login}</NavLink>}

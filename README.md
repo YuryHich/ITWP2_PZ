@@ -94,4 +94,6 @@ npm run dev
 
 Лимиты часов записи (`MIN_HOURS`, `MAX_HOURS`, `MAX_APPOINTMENTS`) — в `config/validation.txt`. Гайды: `docs/WORKFLOW.md`, `docs/ERRORS.md`.
 
+Форма `/add` создаёт врача через `POST /api/doctors` (cookie `GET /api/session`). Пункт меню «API» открывает Swagger по `/api-docs`.
+
 Запуск тот же, что у занятия №3: сервер на порту 3000 и `npm run dev` в каталоге `client`.

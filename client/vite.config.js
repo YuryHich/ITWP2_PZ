@@ -8,6 +8,7 @@ export default defineConfig({
     proxy: {
       '/api': { target: 'http://localhost:3000', changeOrigin: true },
       '/config': { target: 'http://localhost:3000', changeOrigin: true },
+      '/api-docs': { target: 'http://localhost:3000', changeOrigin: true },
       '/login': {
         target: 'http://localhost:3000',
         changeOrigin: true,

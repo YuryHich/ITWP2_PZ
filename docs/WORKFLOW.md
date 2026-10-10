@@ -23,6 +23,7 @@ npm run dev
 
 Клиент: http://localhost:5173  
 API: http://localhost:3000  
+Swagger: http://localhost:5173/api-docs  
 pgAdmin: http://localhost:5051 (admin@medconnect.by / medconnect). Хост сервера БД из pgAdmin — `postgres`, порт 5432 внутри сети compose; с хоста Windows — `localhost:5433`, база `medconnect_pz`, пользователь `medconnect`.
 
 ## Тема занятия
@@ -39,3 +40,5 @@ pgAdmin: http://localhost:5051 (admin@medconnect.by / medconnect). Хост се
 - «Записаться» в каталоге, часы в кабинете, F5 — запись на месте (Postgres).
 - pgAdmin показывает таблицу Appointments.
 - Выйти — кабинет закрыт (localStorage пользователя).
+- Войти, открыть «Новая карточка», создать врача — карточка в каталоге (Postgres).
+- Пункт «API» открывает Swagger.

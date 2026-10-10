@@ -62,4 +62,22 @@ function logout(req, res) {
   res.redirect('/');
 }
 
-module.exports = { attachUser, requireAuth, requireApiAuth, login, logout };
+function openApiSession(req, res) {
+  res.setHeader('Set-Cookie', AUTH_COOKIE);
+  res.json({ data: { ok: true } });
+}
+
+function closeApiSession(req, res) {
+  res.setHeader('Set-Cookie', CLEAR_COOKIE);
+  res.status(204).end();
+}
+
+module.exports = {
+  attachUser,
+  requireAuth,
+  requireApiAuth,
+  login,
+  logout,
+  openApiSession,
+  closeApiSession,
+};

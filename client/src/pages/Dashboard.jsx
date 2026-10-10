@@ -1,4 +1,4 @@
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { getUser, logout } from '../auth';
 import { usePreferences } from '../context/PreferencesContext';
 import {
@@ -20,8 +20,7 @@ export default function Dashboard() {
   const total = items.reduce((sum, item) => sum + item.hours * item.pricePerHour, 0);
 
   function onLogout() {
-    logout();
-    navigate('/', { replace: true });
+    logout().then(() => navigate('/', { replace: true }));
   }
 
   return (
@@ -68,6 +67,7 @@ export default function Dashboard() {
       )}
       <p className="total">{t.total}: {total} BYN</p>
       <p className="actions">
+        <Link className="btn" to="/add">{t.add}</Link>
         <button className="btn btn-ghost" type="button" onClick={() => dispatch(clearAppointments())}>{t.clear}</button>
         <button className="btn btn-ghost" type="button" onClick={onLogout}>Выйти</button>
       </p>

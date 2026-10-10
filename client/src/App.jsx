@@ -8,12 +8,13 @@ import Doctor from './pages/Doctor';
 import About from './pages/About';
 import Login from './pages/Login';
 import Dashboard from './pages/Dashboard';
+import Add from './pages/Add';
 import NotFound from './pages/NotFound';
 
 /**
  * Маршруты собраны в одном месте.
  * CatalogLayout держит вложенные /catalog и /catalog/:id и рисует их через Outlet.
- * Кабинет закрыт PrivateRoute: без записи в localStorage произойдёт переход на /login.
+ * Кабинет и форма /add закрыты PrivateRoute: без записи в localStorage произойдёт переход на /login.
  */
 export default function App() {
   return (
@@ -31,6 +32,14 @@ export default function App() {
           element={(
             <PrivateRoute>
               <Dashboard />
+            </PrivateRoute>
+          )}
+        />
+        <Route
+          path="add"
+          element={(
+            <PrivateRoute>
+              <Add />
             </PrivateRoute>
           )}
         />

@@ -3,7 +3,7 @@ const path = require('path');
 const express = require('express');
 const requestLogger = require('./middleware/logger');
 const poweredBy = require('./middleware/poweredBy');
-const { attachUser } = require('./middleware/auth');
+const { attachUser, openApiSession, closeApiSession } = require('./middleware/auth');
 const { notFound, errorHandler } = require('./middleware/errors');
 const { neverCrash } = require('./lib/httpError');
 const { getValidation } = require('./config/loadValidation');
@@ -75,6 +75,8 @@ app.get('/api', (req, res) => {
     },
   });
 });
+app.get('/api/session', neverCrash(openApiSession));
+app.delete('/api/session', neverCrash(closeApiSession));
 app.use('/api', (req, res, next) => {
   if (['POST', 'PUT', 'PATCH', 'DELETE'].includes(req.method)) return writeLimit(req, res, next);
   next();

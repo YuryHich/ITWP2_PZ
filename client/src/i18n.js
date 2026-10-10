@@ -2,6 +2,8 @@ export const messages = {
   ru: {
     home: 'Главная',
     catalog: 'Каталог',
+    add: 'Новая карточка',
+    api: 'API',
     about: 'О проекте',
     login: 'Вход',
     dashboard: 'Кабинет',
@@ -24,6 +26,8 @@ export const messages = {
   en: {
     home: 'Home',
     catalog: 'Catalog',
+    add: 'New card',
+    api: 'API',
     about: 'About',
     login: 'Sign in',
     dashboard: 'Account',
