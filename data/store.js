@@ -3,7 +3,7 @@ const path = require('path');
 const { getValidation } = require('../config/loadValidation');
 const { httpError } = require('../lib/httpError');
 const { writeError } = require('../lib/fileLog');
-const { validateDoctorInput } = require('./validate');
+const { validateDoctorInput, toMinutes } = require('./validate');
 
 const SEED_FILE = path.join(__dirname, 'seed.json');
 const DEFAULT_STORE = path.join(__dirname, 'store.json');
@@ -239,11 +239,40 @@ function queryConsultations(query) {
   return paginate(items, query, ['id', 'date', 'price', 'patientName']);
 }
 
+function intervalsOverlap(left, right) {
+  const leftStart = toMinutes(left.startTime);
+  const leftEnd = toMinutes(left.endTime);
+  const rightStart = toMinutes(right.startTime);
+  const rightEnd = toMinutes(right.endTime);
+  return leftStart < rightEnd && rightStart < leftEnd;
+}
+
+function findSlotConflict(fields, exceptId) {
+  if (fields.status === 'cancelled') return null;
+  return consultations.find((item) =>
+    item.id !== exceptId
+    && item.status !== 'cancelled'
+    && Number(item.doctorId) === Number(fields.doctorId)
+    && item.date === fields.date
+    && intervalsOverlap(item, fields)) || null;
+}
+
+function assertNoSlotConflict(fields, exceptId) {
+  const clash = findSlotConflict(fields, exceptId);
+  if (!clash) return;
+  throw httpError(
+    409,
+    'У этого врача уже есть консультация на эту дату в указанный интервал',
+    [`занято консультацией ${clash.id}: ${clash.date} ${clash.startTime}–${clash.endTime}`],
+  );
+}
+
 function insertConsultation(fields) {
   const limits = getValidation();
   if (consultations.length >= limits.MAX_CONSULTATIONS) {
     throw httpError(400, `Уже ${limits.MAX_CONSULTATIONS} консультаций. Поднимите MAX_CONSULTATIONS в config/validation.txt.`);
   }
+  assertNoSlotConflict({ status: 'scheduled', ...fields });
   const item = { id: nextId.consultations, status: 'scheduled', ...fields };
   nextId.consultations += 1;
   consultations.push(item);
@@ -253,6 +282,8 @@ function insertConsultation(fields) {
 
 function replaceConsultation(id, fields) {
   const item = findConsultation(id);
+  const next = { ...item, ...fields, id: item.id };
+  assertNoSlotConflict(next, item.id);
   Object.assign(item, fields, { id: item.id });
   persist();
   return item;
