@@ -34,13 +34,14 @@ module.exports = {
         responses: {
           201: { description: 'Создано' },
           400: { description: 'Некорректные данные', content: { 'application/json': { schema: { $ref: '#/components/schemas/Error' } } } },
+          409: { description: 'Врач с такими ФИО и специализацией уже есть' },
         },
       },
     },
     '/api/doctors/{id}': {
       get: { tags: ['doctors'], summary: 'Карточка врача', parameters: [{ $ref: '#/components/parameters/id' }], responses: { 200: { description: 'Найден' }, 404: { description: 'Не найден' } } },
-      put: { tags: ['doctors'], summary: 'Полностью заменить карточку', parameters: [{ $ref: '#/components/parameters/id' }], requestBody: { required: true, content: { 'application/json': { schema: { $ref: '#/components/schemas/DoctorWrite' } } } }, responses: { 200: { description: 'Обновлено' }, 400: { description: 'Некорректные данные' }, 404: { description: 'Не найден' } } },
-      patch: { tags: ['doctors'], summary: 'Изменить отдельные поля', parameters: [{ $ref: '#/components/parameters/id' }], requestBody: { required: true, content: { 'application/json': { schema: { $ref: '#/components/schemas/DoctorPatch' } } } }, responses: { 200: { description: 'Обновлено' }, 400: { description: 'Некорректные данные' }, 404: { description: 'Не найден' } } },
+      put: { tags: ['doctors'], summary: 'Полностью заменить карточку', parameters: [{ $ref: '#/components/parameters/id' }], requestBody: { required: true, content: { 'application/json': { schema: { $ref: '#/components/schemas/DoctorWrite' } } } }, responses: { 200: { description: 'Обновлено' }, 400: { description: 'Некорректные данные' }, 404: { description: 'Не найден' }, 409: { description: 'Дубликат ФИО и специализации' } } },
+      patch: { tags: ['doctors'], summary: 'Изменить отдельные поля', parameters: [{ $ref: '#/components/parameters/id' }], requestBody: { required: true, content: { 'application/json': { schema: { $ref: '#/components/schemas/DoctorPatch' } } } }, responses: { 200: { description: 'Обновлено' }, 400: { description: 'Некорректные данные' }, 404: { description: 'Не найден' }, 409: { description: 'Дубликат ФИО и специализации' } } },
       delete: { tags: ['doctors'], summary: 'Удалить врача', parameters: [{ $ref: '#/components/parameters/id' }], responses: { 204: { description: 'Удалено' }, 404: { description: 'Не найден' }, 409: { description: 'Есть связанные консультации или отзывы' } } },
     },
     '/api/doctors/{id}/consultations': {

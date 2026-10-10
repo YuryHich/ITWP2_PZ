@@ -18,6 +18,7 @@ API отвечает JSON `{ "error": { "status", "code", "message", "details?" 
 | 302 | GET `/add` гостем | редирект `/login?reason=auth` | Открыть `/add` без входа |
 | 404 | Нет маршрута | HTML 404 или JSON «Маршрут не найден» | `/nope`, `/api/nope` |
 | 404 | Нет ресурса | «Врач/консультация/отзыв не найден» | GET `/api/doctors/999999` |
+| 409 | Дубликат врача | те же ФИО и специализация | POST `/api/doctors` с карточкой, которая уже есть |
 | 409 | Удаление врача со связями | нельзя удалить, пока есть отзывы/слоты | DELETE `/api/doctors/1` |
 | 413 | Слишком большое тело | payload too large | JSON с огромным `about` |
 | 429 | Частые POST/PUT/PATCH/DELETE | too many requests | Спам POST `/api/doctors` |

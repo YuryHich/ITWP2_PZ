@@ -32,11 +32,11 @@ router.get('/add', requireAuth, neverCrash((req, res) => {
 }));
 
 router.post('/add', requireAuth, trimBody, neverCrash((req, res) => {
-  const { doctor, errors } = store.addDoctor(req.body);
+  const { errors, form } = store.addDoctor(req.body);
   if (errors.length) {
     return res.status(400).render('add', {
       title: 'Новая карточка',
-      form: req.body,
+      form: form || req.body,
       errors,
     });
   }
