@@ -45,13 +45,17 @@ a { color: var(--accent); }
 .app { min-height: 100vh; }
 
 .site-header {
+  position: sticky;
+  top: 0;
+  z-index: 30;
   display: flex;
   align-items: center;
   gap: 28px;
   flex-wrap: wrap;
   max-width: 1080px;
   margin: 0 auto;
-  padding: 22px 24px 8px;
+  padding: 22px 24px 12px;
+  background: var(--bg);
 }
 
 .logo {
@@ -100,6 +104,8 @@ main {
   font-size: 0.78rem;
   letter-spacing: 0.14em;
   text-transform: uppercase;
+  overflow-wrap: anywhere;
+  word-break: break-word;
 }
 
 h1 {
@@ -109,6 +115,8 @@ h1 {
   font-weight: 600;
   letter-spacing: -0.03em;
   line-height: 1.15;
+  overflow-wrap: anywhere;
+  word-break: break-word;
 }
 
 h2 {
