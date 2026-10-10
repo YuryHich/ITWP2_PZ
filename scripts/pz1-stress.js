@@ -113,6 +113,41 @@ async function run() {
   check('name collapsed', ok.values.fullName === 'Анна Петрова');
   check('price comma', ok.values.pricePerHour === 60.5);
 
+  const signedZero = validateDoctorInput({
+    fullName: 'Иван Иванов',
+    specialty: 'Хирург',
+    experienceYears: '-0',
+    pricePerHour: '+0',
+  });
+  check('signed zero ok', signedZero.ok, signedZero.errors.join('; '));
+  check('signed zero years', signedZero.values.experienceYears === 0);
+  check('signed zero price', signedZero.values.pricePerHour === 0);
+
+  const negYears = validateDoctorInput({
+    fullName: 'Иван Иванов',
+    specialty: 'Хирург',
+    experienceYears: '-3',
+    pricePerHour: '10',
+  });
+  check('neg years uses range', negYears.errors.some((e) => /от 0 до 70/.test(e)));
+  check('no separate negative years', !negYears.errors.some((e) => /отрицательн/.test(e)));
+
+  const negPrice = validateDoctorInput({
+    fullName: 'Иван Иванов',
+    specialty: 'Хирург',
+    experienceYears: '3',
+    pricePerHour: '-5',
+  });
+  check('neg price uses range', negPrice.errors.some((e) => /от 0 до 10000/.test(e)));
+
+  const threeDec = validateDoctorInput({
+    fullName: 'Иван Иванов',
+    specialty: 'Хирург',
+    experienceYears: '3',
+    pricePerHour: '1.234',
+  });
+  check('three decimals', threeDec.errors.some((e) => /двух знаков после запятой/.test(e)));
+
   const zeroYears = validateDoctorInput({
     fullName: 'Иван Иванов',
     specialty: 'Хирург',

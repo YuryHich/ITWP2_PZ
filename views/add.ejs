@@ -6,7 +6,7 @@
   <p class="lead">После отправки запись сохранится в файл и появится в общем списке. Лимиты длины полей читаются из config/validation.txt.</p>
 
   <% if (typeof errors !== 'undefined' && errors.length) { %>
-    <div class="errors" role="alert">
+    <div class="errors" hidden>
       <p class="errors-title">Код 400 · карточка не принята</p>
       <ul>
         <% errors.forEach(function (error) { %>
@@ -30,83 +30,62 @@
     data-min-price="<%= limits.MIN_PRICE %>"
     data-max-price="<%= limits.MAX_PRICE %>"
   >
-    <label class="<%= fieldError(fieldErrors, 'fullName') ? 'has-error' : '' %>">
+    <label>
       ФИО
       <input
         name="fullName"
         id="fullName"
-        required
-        minlength="3"
+        type="text"
         maxlength="<%= limits.MAX_FULL_NAME %>"
         autocomplete="name"
         spellcheck="false"
+        data-filter="fullName"
         value="<%= form.fullName || '' %>"
-        aria-invalid="<%= fieldError(fieldErrors, 'fullName') ? 'true' : 'false' %>"
       >
-      <% if (fieldError(fieldErrors, 'fullName')) { %>
-        <span class="field-error"><%= fieldError(fieldErrors, 'fullName') %></span>
-      <% } %>
     </label>
-    <label class="<%= fieldError(fieldErrors, 'specialty') ? 'has-error' : '' %>">
+    <label>
       Специализация
       <input
         name="specialty"
         id="specialty"
-        required
-        minlength="2"
+        type="text"
         maxlength="<%= limits.MAX_SPECIALTY %>"
         autocomplete="off"
+        data-filter="specialty"
         value="<%= form.specialty || '' %>"
-        aria-invalid="<%= fieldError(fieldErrors, 'specialty') ? 'true' : 'false' %>"
       >
-      <% if (fieldError(fieldErrors, 'specialty')) { %>
-        <span class="field-error"><%= fieldError(fieldErrors, 'specialty') %></span>
-      <% } %>
     </label>
     <div class="split">
-      <label class="<%= fieldError(fieldErrors, 'experienceYears') ? 'has-error' : '' %>">
+      <label>
         Стаж, лет
         <input
           name="experienceYears"
           id="experienceYears"
-          type="number"
+          type="text"
           inputmode="numeric"
-          min="<%= limits.MIN_EXPERIENCE %>"
-          max="<%= limits.MAX_EXPERIENCE %>"
-          step="1"
-          required
+          maxlength="<%= String(limits.MAX_EXPERIENCE).length %>"
+          autocomplete="off"
+          data-filter="experience"
           value="<%= form.experienceYears === 0 || form.experienceYears ? form.experienceYears : '' %>"
-          aria-invalid="<%= fieldError(fieldErrors, 'experienceYears') ? 'true' : 'false' %>"
         >
-        <% if (fieldError(fieldErrors, 'experienceYears')) { %>
-          <span class="field-error"><%= fieldError(fieldErrors, 'experienceYears') %></span>
-        <% } %>
       </label>
-      <label class="<%= fieldError(fieldErrors, 'pricePerHour') ? 'has-error' : '' %>">
+      <label>
         Стоимость часа, BYN
         <input
           name="pricePerHour"
           id="pricePerHour"
-          type="number"
+          type="text"
           inputmode="decimal"
-          min="<%= limits.MIN_PRICE %>"
-          max="<%= limits.MAX_PRICE %>"
-          step="0.01"
-          required
+          maxlength="<%= String(limits.MAX_PRICE).length + 3 %>"
+          autocomplete="off"
+          data-filter="price"
           value="<%= form.pricePerHour === 0 || form.pricePerHour ? form.pricePerHour : '' %>"
-          aria-invalid="<%= fieldError(fieldErrors, 'pricePerHour') ? 'true' : 'false' %>"
         >
-        <% if (fieldError(fieldErrors, 'pricePerHour')) { %>
-          <span class="field-error"><%= fieldError(fieldErrors, 'pricePerHour') %></span>
-        <% } %>
       </label>
     </div>
-    <label class="<%= fieldError(fieldErrors, 'about') ? 'has-error' : '' %>">
+    <label>
       О враче
-      <textarea name="about" id="about" rows="4" maxlength="<%= limits.MAX_ABOUT %>"><%= form.about || '' %></textarea>
-      <% if (fieldError(fieldErrors, 'about')) { %>
-        <span class="field-error"><%= fieldError(fieldErrors, 'about') %></span>
-      <% } %>
+      <textarea name="about" id="about" rows="4" maxlength="<%= limits.MAX_ABOUT %>" data-filter="about"><%= form.about || '' %></textarea>
     </label>
     <div class="form-actions">
       <button class="btn" type="submit">Добавить</button>
