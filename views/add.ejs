@@ -5,12 +5,15 @@
   <h1>Новая карточка врача</h1>
   <p class="lead">После отправки запись сохранится в файл. Лимиты — в config/validation.txt.</p>
 
-  <% if (errors.length) { %>
-    <ul class="errors">
-      <% errors.forEach(function (error) { %>
-        <li><%= error %></li>
-      <% }) %>
-    </ul>
+  <% if (typeof errors !== 'undefined' && errors.length) { %>
+    <div class="errors" hidden>
+      <p class="errors-title">Код 400 · карточка не принята</p>
+      <ul>
+        <% errors.forEach(function (error) { %>
+          <li><%= error %></li>
+        <% }) %>
+      </ul>
+    </div>
   <% } %>
 
   <form method="post" action="/add" novalidate data-validate="doctor"
@@ -20,28 +23,64 @@
     data-min-experience="<%= limits.MIN_EXPERIENCE %>"
     data-max-experience="<%= limits.MAX_EXPERIENCE %>"
     data-min-price="<%= limits.MIN_PRICE %>"
-    data-max-price="<%= limits.MAX_PRICE %>">
+    data-max-price="<%= limits.MAX_PRICE %>"
+  >
     <label>
       ФИО
-      <input name="fullName" required maxlength="<%= limits.MAX_FULL_NAME %>" value="<%= form.fullName || '' %>">
+      <input
+        name="fullName"
+        id="fullName"
+        type="text"
+        maxlength="<%= limits.MAX_FULL_NAME %>"
+        autocomplete="name"
+        spellcheck="false"
+        data-filter="fullName"
+        value="<%= form.fullName || '' %>"
+      >
     </label>
     <label>
       Специализация
-      <input name="specialty" required maxlength="<%= limits.MAX_SPECIALTY %>" value="<%= form.specialty || '' %>">
+      <input
+        name="specialty"
+        id="specialty"
+        type="text"
+        maxlength="<%= limits.MAX_SPECIALTY %>"
+        autocomplete="off"
+        data-filter="specialty"
+        value="<%= form.specialty || '' %>"
+      >
     </label>
     <div class="split">
       <label>
         Стаж, лет
-        <input name="experienceYears" type="number" min="<%= limits.MIN_EXPERIENCE %>" max="<%= limits.MAX_EXPERIENCE %>" required value="<%= form.experienceYears || '' %>">
+        <input
+          name="experienceYears"
+          id="experienceYears"
+          type="text"
+          inputmode="numeric"
+          maxlength="<%= String(limits.MAX_EXPERIENCE).length %>"
+          autocomplete="off"
+          data-filter="experience"
+          value="<%= form.experienceYears === 0 || form.experienceYears ? form.experienceYears : '' %>"
+        >
       </label>
       <label>
         Стоимость часа, BYN
-        <input name="pricePerHour" type="number" min="<%= limits.MIN_PRICE %>" max="<%= limits.MAX_PRICE %>" step="1" required value="<%= form.pricePerHour || '' %>">
+        <input
+          name="pricePerHour"
+          id="pricePerHour"
+          type="text"
+          inputmode="decimal"
+          maxlength="<%= String(limits.MAX_PRICE).length + 3 %>"
+          autocomplete="off"
+          data-filter="price"
+          value="<%= form.pricePerHour === 0 || form.pricePerHour ? form.pricePerHour : '' %>"
+        >
       </label>
     </div>
     <label>
       О враче
-      <textarea name="about" rows="4" maxlength="<%= limits.MAX_ABOUT %>"><%= form.about || '' %></textarea>
+      <textarea name="about" id="about" rows="4" maxlength="<%= limits.MAX_ABOUT %>" data-filter="about"><%= form.about || '' %></textarea>
     </label>
     <button class="btn" type="submit">Добавить</button>
   </form>

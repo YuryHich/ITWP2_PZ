@@ -159,19 +159,35 @@ async function addDoctor(input) {
   const fullName = String(input.fullName || '').trim();
   const specialty = String(input.specialty || '').trim();
   const about = String(input.about || '').trim();
-  const experienceYears = Number(input.experienceYears);
-  const pricePerHour = Number(input.pricePerHour);
+  let experienceText = String(input.experienceYears ?? '').trim();
+  if (experienceText.startsWith('+')) experienceText = experienceText.slice(1);
+  let priceText = String(input.pricePerHour ?? '').trim();
+  if (priceText.startsWith('+')) priceText = priceText.slice(1);
+  const experienceYears = Number(String(experienceText).replace(',', '.'));
+  const pricePerHour = Number(String(priceText).replace(',', '.'));
 
   if (!fullName) errors.push('Укажите ФИО врача');
   else if (fullName.length > limits.MAX_FULL_NAME) errors.push(`ФИО не длиннее ${limits.MAX_FULL_NAME} символов`);
   if (/[<>]/.test(fullName) || /https?:\/\//i.test(fullName)) errors.push('ФИО содержит недопустимые символы');
   if (!specialty) errors.push('Укажите специализацию');
   else if (specialty.length > limits.MAX_SPECIALTY) errors.push(`Специализация не длиннее ${limits.MAX_SPECIALTY} символов`);
-  if (!Number.isFinite(experienceYears) || experienceYears < limits.MIN_EXPERIENCE || experienceYears > limits.MAX_EXPERIENCE) {
-    errors.push(`Стаж должен быть от ${limits.MIN_EXPERIENCE} до ${limits.MAX_EXPERIENCE}`);
+  if (!experienceText) errors.push('Укажите стаж');
+  else if (Number.isFinite(experienceYears) && experienceYears === 0) {
+    /* ноль допустим */
+  } else if (Number.isFinite(experienceYears) && (experienceYears < limits.MIN_EXPERIENCE || experienceYears > limits.MAX_EXPERIENCE)) {
+    errors.push(`Стаж должен быть от ${limits.MIN_EXPERIENCE} до ${limits.MAX_EXPERIENCE} лет`);
+  } else if (!Number.isInteger(experienceYears) || !/^(0|[1-9]\d*)$/.test(experienceText.replace(/^-0$/, '0'))) {
+    errors.push('Стаж должен быть целым числом без ведущих нулей');
   }
-  if (!Number.isFinite(pricePerHour) || pricePerHour < limits.MIN_PRICE || pricePerHour > limits.MAX_PRICE) {
-    errors.push(`Стоимость часа должна быть от ${limits.MIN_PRICE} до ${limits.MAX_PRICE}`);
+  if (!priceText) errors.push('Укажите стоимость часа');
+  else if (Number.isFinite(pricePerHour) && (pricePerHour < limits.MIN_PRICE || pricePerHour > limits.MAX_PRICE)) {
+    errors.push(`Стоимость часа должна быть от ${limits.MIN_PRICE} до ${limits.MAX_PRICE} BYN`);
+  } else if (Number.isFinite(pricePerHour) && pricePerHour === 0) {
+    /* ноль допустим */
+  } else if (!Number.isFinite(pricePerHour)
+    || ((String(priceText).replace(',', '.').split('.')[1] || '').length > 2)
+    || !/^(0|[1-9]\d*)(?:\.\d{1,2})?$/.test(String(priceText).replace(',', '.').replace(/^[+-]?0(?:\.0+)?$/, '0'))) {
+    errors.push('Стоимость часа — не больше двух знаков после запятой');
   }
   if (about.length > limits.MAX_ABOUT) errors.push(`Описание не длиннее ${limits.MAX_ABOUT} символов`);
   if (errors.length) return { errors };
