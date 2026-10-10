@@ -92,27 +92,48 @@ function parseDoctorId(raw) {
   return id;
 }
 
+function capitalize(label) {
+  return `${label[0].toUpperCase()}${label.slice(1)}`;
+}
+
+function stripLeadingPlus(text) {
+  return text.startsWith('+') ? text.slice(1) : text;
+}
+
+function numericValue(text) {
+  return Number(String(text).replace(',', '.'));
+}
+
+function isSignedZero(text) {
+  const value = numericValue(stripLeadingPlus(text));
+  return text !== '' && Number.isFinite(value) && value === 0;
+}
+
+function fractionDigits(text) {
+  const dot = String(text).replace(',', '.').indexOf('.');
+  if (dot < 0) return 0;
+  return String(text).replace(',', '.').slice(dot + 1).replace(/[^\d]/g, '').length;
+}
+
 function parseWholeNumber(raw, label, min, max) {
   const shapeError = rejectFieldShape(raw, label);
   if (shapeError) return { error: shapeError };
   if (raw === undefined || raw === null || raw === '') {
     return { error: `Укажите ${label}` };
   }
-  const text = asText(raw).trim();
-  if (/^-/.test(text)) {
-    return { error: `${label[0].toUpperCase()}${label.slice(1)} не может быть отрицательным` };
+  let text = stripLeadingPlus(asText(raw).trim());
+  if (isSignedZero(text)) text = '0';
+  const rangeError = `${capitalize(label)} должен быть от ${min} до ${max}`;
+  const formatError = `${capitalize(label)} должен быть целым числом без ведущих нулей`;
+  const numeric = numericValue(text);
+  if (Number.isFinite(numeric)) {
+    if (numeric < min || numeric > max) return { error: rangeError };
+    if (!Number.isInteger(numeric) || !Number.isSafeInteger(numeric) || !INTEGER_RE.test(text)) {
+      return { error: formatError };
+    }
+    return { value: numeric };
   }
-  if (!INTEGER_RE.test(text)) {
-    return { error: `${label[0].toUpperCase()}${label.slice(1)} должен быть целым числом без ведущих нулей` };
-  }
-  const value = Number(text);
-  if (!Number.isSafeInteger(value)) {
-    return { error: `${label[0].toUpperCase()}${label.slice(1)} слишком большой` };
-  }
-  if (value < min || value > max) {
-    return { error: `${label[0].toUpperCase()}${label.slice(1)} должен быть от ${min} до ${max}` };
-  }
-  return { value };
+  return { error: formatError };
 }
 
 function parsePrice(raw, label = 'стоимость часа') {
@@ -121,23 +142,20 @@ function parsePrice(raw, label = 'стоимость часа') {
   if (raw === undefined || raw === null || raw === '') {
     return { error: `Укажите ${label}` };
   }
-  const text = asText(raw).trim();
-  if (text.includes(',') && text.includes('.')) {
-    return { error: `${label[0].toUpperCase()}${label.slice(1)} укажите одним числом, без разделителя тысяч` };
-  }
-  const normalized = text.includes(',') ? text.replace(',', '.') : text;
-  if (!PRICE_RE.test(normalized)) {
-    return { error: `${label[0].toUpperCase()}${label.slice(1)} должна быть числом без ведущих нулей, не больше двух знаков в копейках` };
-  }
-  const value = Number(normalized);
-  if (!Number.isFinite(value)) {
-    return { error: `${label[0].toUpperCase()}${label.slice(1)} должна быть обычным числом` };
-  }
+  let text = stripLeadingPlus(asText(raw).trim());
   const { MIN_PRICE, MAX_PRICE } = getValidation();
-  if (value < MIN_PRICE || value > MAX_PRICE) {
-    return { error: `${label[0].toUpperCase()}${label.slice(1)} должна быть от ${MIN_PRICE} до ${MAX_PRICE} BYN` };
+  const rangeError = `${capitalize(label)} должна быть от ${MIN_PRICE} до ${MAX_PRICE} BYN`;
+  const formatError = `${capitalize(label)} — не больше двух знаков после запятой`;
+  if (text.includes(',') && text.includes('.')) return { error: formatError };
+  if (isSignedZero(text)) return { value: 0 };
+  const normalized = text.includes(',') ? text.replace(',', '.') : text;
+  const value = Number(normalized);
+  if (Number.isFinite(value)) {
+    if (value < MIN_PRICE || value > MAX_PRICE) return { error: rangeError };
+    if (fractionDigits(normalized) > 2 || !PRICE_RE.test(normalized)) return { error: formatError };
+    return { value };
   }
-  return { value };
+  return { error: formatError };
 }
 
 function parsePersonName(raw, options = {}) {
