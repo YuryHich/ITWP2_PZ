@@ -25,4 +25,6 @@ API отвечает JSON `{ "error": { "status", "code", "message", "details?" 
 | 429 | Частые POST/PUT/PATCH/DELETE | too many requests | Спам POST `/api/doctors` |
 | 500 | Демо | страница 500 | GET `/cause-error` |
 
+Клиент React (`http://localhost:5173`): вход пишет `localStorage` и ставит cookie через `GET /api/session`. Форма `/add` шлёт `POST /api/doctors`. Гость на `/add` и `/dashboard` уходит на `/login`.
+
 Лимиты меняются в `config/validation.txt` без правки кода.

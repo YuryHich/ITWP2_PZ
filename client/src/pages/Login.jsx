@@ -29,9 +29,14 @@ export default function Login() {
       showError('Вход не выполнен', errors, 'Код 400');
       return;
     }
-    login(value);
-    const destination = location.state?.from || '/dashboard';
-    navigate(destination, { replace: true });
+    login(value)
+      .then(() => {
+        const destination = location.state?.from || '/dashboard';
+        navigate(destination, { replace: true });
+      })
+      .catch((err) => {
+        showError('Вход не выполнен', [err.message || 'Сервер не ответил'], `Код ${err.status || 500}`);
+      });
   }
 
   return (

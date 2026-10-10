@@ -2,7 +2,7 @@ const path = require('path');
 const express = require('express');
 const requestLogger = require('./middleware/logger');
 const poweredBy = require('./middleware/poweredBy');
-const { attachUser } = require('./middleware/auth');
+const { attachUser, openApiSession, closeApiSession } = require('./middleware/auth');
 const { notFound, errorHandler } = require('./middleware/errors');
 const { neverCrash } = require('./lib/httpError');
 const { getValidation } = require('./config/loadValidation');
@@ -45,6 +45,7 @@ app.use(express.urlencoded({ extended: false, limit: bodyLimit, parameterLimit: 
 app.use(express.json({ limit: bodyLimit, strict: true }));
 app.use((req, res, next) => {
   res.setHeader('Access-Control-Allow-Origin', 'http://localhost:5173');
+  res.setHeader('Access-Control-Allow-Credentials', 'true');
   res.setHeader('Access-Control-Allow-Methods', 'GET,POST,PUT,PATCH,DELETE,OPTIONS');
   res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization');
   if (req.method === 'OPTIONS') return res.sendStatus(204);
@@ -70,7 +71,10 @@ app.get('/api', (req, res) => {
     },
   });
 });
+app.get('/api/session', neverCrash(openApiSession));
+app.delete('/api/session', neverCrash(closeApiSession));
 app.use('/api', (req, res, next) => {
+  if (req.path === '/session') return next();
   if (['POST', 'PUT', 'PATCH', 'DELETE'].includes(req.method)) return writeLimit(req, res, next);
   next();
 });
