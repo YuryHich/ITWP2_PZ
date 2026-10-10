@@ -13,8 +13,82 @@
   var modalTitle = document.getElementById('app-modal-title');
   var modalCode = document.getElementById('app-modal-code');
 
+  var NAME_CHARS = /[A-Za-zА-Яа-яЁёІіЎў'’.\-\s]/;
+  var SPECIALTY_CHARS = /[A-Za-zА-Яа-яЁёІіЎў0-9\s\-]/;
+
   function collapseSpaces(value) {
     return String(value || '').replace(/\s+/g, ' ').trim();
+  }
+
+  function stripLeadingPlus(text) {
+    return text.charAt(0) === '+' ? text.slice(1) : text;
+  }
+
+  function numericValue(text) {
+    return Number(String(text).replace(',', '.'));
+  }
+
+  function isSignedZero(text) {
+    var value = numericValue(stripLeadingPlus(text));
+    return text !== '' && isFinite(value) && value === 0;
+  }
+
+  function fractionDigits(text) {
+    var normalized = String(text).replace(',', '.');
+    var dot = normalized.indexOf('.');
+    if (dot < 0) return 0;
+    return normalized.slice(dot + 1).replace(/[^\d]/g, '').length;
+  }
+
+  function keepChars(value, test) {
+    return String(value || '').split('').filter(function (ch) {
+      return test.test(ch);
+    }).join('');
+  }
+
+  function sanitizePrice(value) {
+    var next = '';
+    var sep = '';
+    String(value || '').split('').forEach(function (ch) {
+      if (/\d/.test(ch)) {
+        if (!sep && next === '0' && ch === '0') return;
+        next += ch;
+        return;
+      }
+      if ((ch === '.' || ch === ',') && !sep) {
+        sep = ch;
+        next += ch;
+      }
+    });
+    if (sep) {
+      var parts = next.split(sep);
+      next = parts[0] + sep + String(parts[1] || '').slice(0, 2);
+    }
+    return next;
+  }
+
+  function sanitizeField(kind, value) {
+    if (kind === 'fullName') return keepChars(value, NAME_CHARS);
+    if (kind === 'specialty') return keepChars(value, SPECIALTY_CHARS);
+    if (kind === 'experience') return String(value || '').replace(/\D/g, '');
+    if (kind === 'price') return sanitizePrice(value);
+    if (kind === 'about') return String(value || '').replace(/[<>]/g, '');
+    return value;
+  }
+
+  function bindFieldFilters(form) {
+    form.querySelectorAll('[data-filter]').forEach(function (field) {
+      var kind = field.getAttribute('data-filter');
+      field.addEventListener('input', function () {
+        var cleaned = sanitizeField(kind, field.value);
+        if (cleaned === field.value) return;
+        var pos = field.selectionStart;
+        field.value = cleaned;
+        if (typeof pos === 'number') {
+          field.setSelectionRange(Math.min(pos, cleaned.length), Math.min(pos, cleaned.length));
+        }
+      });
+    });
   }
 
   function letterCount(value) {
@@ -85,19 +159,34 @@
     }
 
     if (!experience) errors.push('Укажите стаж');
-    else if (/^-/.test(experience)) errors.push('Стаж не может быть отрицательным');
-    else if (!INTEGER_RE.test(experience)) errors.push('Стаж должен быть целым числом без ведущих нулей');
     else {
-      var years = Number(experience);
-      if (years < minExp || years > maxExp) errors.push('Стаж должен быть от ' + minExp + ' до ' + maxExp + ' лет');
+      experience = stripLeadingPlus(experience);
+      if (isSignedZero(experience)) experience = '0';
+      var years = numericValue(experience);
+      if (isFinite(years)) {
+        if (years < minExp || years > maxExp) {
+          errors.push('Стаж должен быть от ' + minExp + ' до ' + maxExp + ' лет');
+        } else if (!INTEGER_RE.test(experience)) {
+          errors.push('Стаж должен быть целым числом без ведущих нулей');
+        }
+      } else {
+        errors.push('Стаж должен быть целым числом без ведущих нулей');
+      }
     }
 
     if (!price) errors.push('Укажите стоимость часа');
-    else if (!PRICE_RE.test(price)) errors.push('Стоимость часа должна быть числом, не больше двух знаков в копейках');
     else {
-      var amount = Number(price.replace(',', '.'));
-      if (!isFinite(amount) || amount < minPrice || amount > maxPrice) {
-        errors.push('Стоимость часа должна быть от ' + minPrice + ' до ' + maxPrice + ' BYN');
+      price = stripLeadingPlus(price);
+      if (isSignedZero(price)) price = '0';
+      var amount = numericValue(price);
+      if (isFinite(amount)) {
+        if (amount < minPrice || amount > maxPrice) {
+          errors.push('Стоимость часа должна быть от ' + minPrice + ' до ' + maxPrice + ' BYN');
+        } else if (fractionDigits(price) > 2 || !PRICE_RE.test(price.replace(',', '.'))) {
+          errors.push('Стоимость часа — не больше двух знаков после запятой');
+        }
+      } else {
+        errors.push('Стоимость часа — не больше двух знаков после запятой');
       }
     }
 
@@ -156,7 +245,10 @@
     });
   }
 
-  document.querySelectorAll('form[data-validate="doctor"]').forEach(bindDoctorForm);
+  document.querySelectorAll('form[data-validate="doctor"]').forEach(function (form) {
+    bindFieldFilters(form);
+    bindDoctorForm(form);
+  });
   document.querySelectorAll('form[data-validate="login"]').forEach(bindLoginForm);
 
   if (modal) {
