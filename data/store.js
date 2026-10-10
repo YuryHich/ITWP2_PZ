@@ -3,6 +3,7 @@ const path = require('path');
 const { getValidation } = require('../config/loadValidation');
 const { httpError } = require('../lib/httpError');
 const { writeError } = require('../lib/fileLog');
+const { validateDoctorInput, toMinutes } = require('./validate');
 
 const SEED_FILE = path.join(__dirname, 'seed.json');
 const DEFAULT_STORE = path.join(__dirname, 'store.json');
@@ -123,10 +124,22 @@ function queryDoctors(query) {
   return paginate(items, query, ['id', 'fullName', 'pricePerHour', 'rating', 'experienceYears']);
 }
 
-function insertDoctor(fields) {
+function sameDoctor(left, right) {
+  return String(left.fullName).toLowerCase() === String(right.fullName).toLowerCase()
+    && String(left.specialty).toLowerCase() === String(right.specialty).toLowerCase();
+}
+
+function doctorDuplicate(fields, exceptId) {
+  return doctors.some((doctor) => doctor.id !== exceptId && sameDoctor(doctor, fields));
+}
+
+function insertDoctor(fields, options = {}) {
   const limits = getValidation();
   if (doctors.length >= limits.MAX_DOCTORS) {
     throw httpError(400, `В каталоге уже ${limits.MAX_DOCTORS} врачей. Поднимите MAX_DOCTORS в config/validation.txt.`);
+  }
+  if (!options.skipDuplicateCheck && doctorDuplicate(fields)) {
+    throw httpError(409, 'Такой врач с этой специализацией уже есть в списке');
   }
   const doctor = {
     id: nextId.doctors,
@@ -145,6 +158,9 @@ function insertDoctor(fields) {
 
 function replaceDoctor(id, fields) {
   const doctor = findDoctor(id);
+  if (doctorDuplicate(fields, doctor.id)) {
+    throw httpError(409, 'Такой врач с этой специализацией уже есть в списке');
+  }
   doctor.fullName = fields.fullName;
   doctor.specialty = fields.specialty;
   doctor.experienceYears = fields.experienceYears;
@@ -157,6 +173,10 @@ function replaceDoctor(id, fields) {
 
 function patchDoctor(id, fields) {
   const doctor = findDoctor(id);
+  const next = { ...doctor, ...fields };
+  if (doctorDuplicate(next, doctor.id)) {
+    throw httpError(409, 'Такой врач с этой специализацией уже есть в списке');
+  }
   Object.assign(doctor, fields);
   persist();
   return doctor;
@@ -178,29 +198,14 @@ function removeDoctor(id) {
 }
 
 function addDoctor(input) {
-  const errors = [];
-  const limits = getValidation();
-  const fullName = String(input.fullName || '').trim();
-  const specialty = String(input.specialty || '').trim();
-  const about = String(input.about || '').trim();
-  const experienceYears = Number(input.experienceYears);
-  const pricePerHour = Number(input.pricePerHour);
-
-  if (!fullName) errors.push('Укажите ФИО врача');
-  else if (fullName.length > limits.MAX_FULL_NAME) errors.push(`ФИО не длиннее ${limits.MAX_FULL_NAME} символов`);
-  if (/[<>]/.test(fullName) || /https?:\/\//i.test(fullName)) errors.push('ФИО содержит недопустимые символы');
-  if (!specialty) errors.push('Укажите специализацию');
-  else if (specialty.length > limits.MAX_SPECIALTY) errors.push(`Специализация не длиннее ${limits.MAX_SPECIALTY} символов`);
-  if (!Number.isFinite(experienceYears) || experienceYears < limits.MIN_EXPERIENCE || experienceYears > limits.MAX_EXPERIENCE) {
-    errors.push(`Стаж должен быть от ${limits.MIN_EXPERIENCE} до ${limits.MAX_EXPERIENCE}`);
+  const checked = validateDoctorInput(input);
+  if (!checked.ok) {
+    return { errors: checked.errors, fieldErrors: checked.fieldErrors, form: checked.values };
   }
-  if (!Number.isFinite(pricePerHour) || pricePerHour < limits.MIN_PRICE || pricePerHour > limits.MAX_PRICE) {
-    errors.push(`Стоимость часа должна быть от ${limits.MIN_PRICE} до ${limits.MAX_PRICE}`);
+  if (doctorDuplicate(checked.values)) {
+    return { errors: ['Такой врач с этой специализацией уже есть в списке'], form: checked.values };
   }
-  if (about.length > limits.MAX_ABOUT) errors.push(`Описание не длиннее ${limits.MAX_ABOUT} символов`);
-  if (errors.length) return { errors };
-
-  const doctor = insertDoctor({ fullName, specialty, about, experienceYears, pricePerHour });
+  const doctor = insertDoctor(checked.values, { skipDuplicateCheck: true });
   return { doctor, errors: [] };
 }
 
@@ -234,11 +239,40 @@ function queryConsultations(query) {
   return paginate(items, query, ['id', 'date', 'price', 'patientName']);
 }
 
+function intervalsOverlap(left, right) {
+  const leftStart = toMinutes(left.startTime);
+  const leftEnd = toMinutes(left.endTime);
+  const rightStart = toMinutes(right.startTime);
+  const rightEnd = toMinutes(right.endTime);
+  return leftStart < rightEnd && rightStart < leftEnd;
+}
+
+function findSlotConflict(fields, exceptId) {
+  if (fields.status === 'cancelled') return null;
+  return consultations.find((item) =>
+    item.id !== exceptId
+    && item.status !== 'cancelled'
+    && Number(item.doctorId) === Number(fields.doctorId)
+    && item.date === fields.date
+    && intervalsOverlap(item, fields)) || null;
+}
+
+function assertNoSlotConflict(fields, exceptId) {
+  const clash = findSlotConflict(fields, exceptId);
+  if (!clash) return;
+  throw httpError(
+    409,
+    'У этого врача уже есть консультация на эту дату в указанный интервал',
+    [`занято консультацией ${clash.id}: ${clash.date} ${clash.startTime}–${clash.endTime}`],
+  );
+}
+
 function insertConsultation(fields) {
   const limits = getValidation();
   if (consultations.length >= limits.MAX_CONSULTATIONS) {
     throw httpError(400, `Уже ${limits.MAX_CONSULTATIONS} консультаций. Поднимите MAX_CONSULTATIONS в config/validation.txt.`);
   }
+  assertNoSlotConflict({ status: 'scheduled', ...fields });
   const item = { id: nextId.consultations, status: 'scheduled', ...fields };
   nextId.consultations += 1;
   consultations.push(item);
@@ -248,6 +282,8 @@ function insertConsultation(fields) {
 
 function replaceConsultation(id, fields) {
   const item = findConsultation(id);
+  const next = { ...item, ...fields, id: item.id };
+  assertNoSlotConflict(next, item.id);
   Object.assign(item, fields, { id: item.id });
   persist();
   return item;

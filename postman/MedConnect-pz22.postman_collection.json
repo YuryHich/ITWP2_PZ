@@ -1,0 +1,140 @@
+{
+  "info": {
+    "name": "MedConnect PZ2",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+    "description": "Импорт: Postman → Import. Сначала запустите сервер на :3000, выполните «Войти»."
+  },
+  "variable": [{ "key": "baseUrl", "value": "http://localhost:3000" }],
+  "item": [
+    {
+      "name": "Войти",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/?auth=1"
+      }
+    },
+    {
+      "name": "Лимиты validation.txt",
+      "request": { "method": "GET", "url": "{{baseUrl}}/config/validation" }
+    },
+    {
+      "name": "GET /api",
+      "request": { "method": "GET", "url": "{{baseUrl}}/api" }
+    },
+    {
+      "name": "GET врачи",
+      "request": { "method": "GET", "url": "{{baseUrl}}/api/doctors?page=1&limit=10&sort=id&order=asc" }
+    },
+    {
+      "name": "GET врач 1",
+      "request": { "method": "GET", "url": "{{baseUrl}}/api/doctors/1" }
+    },
+    {
+      "name": "GET консультации врача",
+      "request": { "method": "GET", "url": "{{baseUrl}}/api/doctors/1/consultations" }
+    },
+    {
+      "name": "GET отзывы врача",
+      "request": { "method": "GET", "url": "{{baseUrl}}/api/doctors/1/reviews" }
+    },
+    {
+      "name": "POST врач",
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"fullName\": \"Елена Крот\",\n  \"specialty\": \"ЛОР\",\n  \"experienceYears\": 6,\n  \"pricePerHour\": 50,\n  \"about\": \"Консультирует по отиту онлайн.\"\n}"
+        },
+        "url": "{{baseUrl}}/api/doctors"
+      }
+    },
+    {
+      "name": "PATCH врач",
+      "request": {
+        "method": "PATCH",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": { "mode": "raw", "raw": "{ \"pricePerHour\": 55 }" },
+        "url": "{{baseUrl}}/api/doctors/1"
+      }
+    },
+    {
+      "name": "GET консультации",
+      "request": { "method": "GET", "url": "{{baseUrl}}/api/consultations" }
+    },
+    {
+      "name": "POST консультация",
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"doctorId\": 3,\n  \"patientName\": \"Тест Пациент\",\n  \"date\": \"2026-11-01\",\n  \"startTime\": \"10:00\",\n  \"endTime\": \"10:30\",\n  \"format\": \"chat\",\n  \"price\": 22\n}"
+        },
+        "url": "{{baseUrl}}/api/consultations"
+      }
+    },
+    {
+      "name": "POST отмена консультации",
+      "request": { "method": "POST", "url": "{{baseUrl}}/api/consultations/1/cancel" }
+    },
+    {
+      "name": "GET отзывы",
+      "request": { "method": "GET", "url": "{{baseUrl}}/api/reviews" }
+    },
+    {
+      "name": "POST отзыв",
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"doctorId\": 4,\n  \"author\": \"Гость Тестов\",\n  \"rating\": 5,\n  \"comment\": \"Понятно объяснил, когда нужен очный осмотр.\"\n}"
+        },
+        "url": "{{baseUrl}}/api/reviews"
+      }
+    },
+    {
+      "name": "DELETE отзыв 7",
+      "request": { "method": "DELETE", "url": "{{baseUrl}}/api/reviews/7" }
+    },
+    {
+      "name": "400 битый JSON",
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" },
+          { "key": "Accept", "value": "application/json" }
+        ],
+        "body": { "mode": "raw", "raw": "{" },
+        "url": "{{baseUrl}}/api/doctors"
+      }
+    },
+    {
+      "name": "400 некорректный id",
+      "request": { "method": "GET", "url": "{{baseUrl}}/api/doctors/abc" }
+    },
+    {
+      "name": "400 плохой query",
+      "request": { "method": "GET", "url": "{{baseUrl}}/api/doctors?page=-1&order=sideways" }
+    },
+    {
+      "name": "401 без входа POST",
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": { "mode": "raw", "raw": "{ \"fullName\": \"А Б\" }" },
+        "url": "{{baseUrl}}/api/doctors"
+      }
+    },
+    {
+      "name": "404 нет врача",
+      "request": { "method": "GET", "url": "{{baseUrl}}/api/doctors/999999" }
+    },
+    {
+      "name": "409 удалить врача с отзывами",
+      "request": { "method": "DELETE", "url": "{{baseUrl}}/api/doctors/1" }
+    }
+  ]
+}
