@@ -20,6 +20,9 @@ const DEFAULTS = {
   MAX_PRICE: 10000,
 };
 
+const NAME_CHARS = /[A-Za-zА-Яа-яЁёІіЎў'’.\-\s]/;
+const SPECIALTY_CHARS = /[A-Za-zА-Яа-яЁёІіЎў0-9\s\-]/;
+
 function collapseSpaces(value) {
   return String(value || '').replace(/\s+/g, ' ').trim();
 }
@@ -28,12 +31,66 @@ function letterCount(value) {
   return (value.match(/[A-Za-zА-Яа-яЁёІіЎў]/g) || []).length;
 }
 
+function stripLeadingPlus(text) {
+  return text.startsWith('+') ? text.slice(1) : text;
+}
+
+function numericValue(text) {
+  return Number(String(text).replace(',', '.'));
+}
+
+function isSignedZero(text) {
+  const value = numericValue(stripLeadingPlus(text));
+  return text !== '' && Number.isFinite(value) && value === 0;
+}
+
+function fractionDigits(text) {
+  const normalized = String(text).replace(',', '.');
+  const dot = normalized.indexOf('.');
+  if (dot < 0) return 0;
+  return normalized.slice(dot + 1).replace(/[^\d]/g, '').length;
+}
+
+function keepChars(value, test) {
+  return String(value || '').split('').filter((ch) => test.test(ch)).join('');
+}
+
+function sanitizePrice(value) {
+  let next = '';
+  let sep = '';
+  String(value || '').split('').forEach((ch) => {
+    if (/\d/.test(ch)) {
+      if (!sep && next === '0' && ch === '0') return;
+      next += ch;
+      return;
+    }
+    if ((ch === '.' || ch === ',') && !sep) {
+      sep = ch;
+      next += ch;
+    }
+  });
+  if (sep) {
+    const parts = next.split(sep);
+    next = `${parts[0]}${sep}${String(parts[1] || '').slice(0, 2)}`;
+  }
+  return next;
+}
+
+function sanitizeField(field, value) {
+  if (field === 'fullName') return keepChars(value, NAME_CHARS);
+  if (field === 'specialty') return keepChars(value, SPECIALTY_CHARS);
+  if (field === 'experienceYears') return String(value || '').replace(/\D/g, '');
+  if (field === 'pricePerHour') return sanitizePrice(value);
+  if (field === 'about') return String(value || '').replace(/[<>]/g, '');
+  return value;
+}
+
 function validateDoctor(form, limits) {
   const errors = [];
   const fullName = collapseSpaces(form.fullName);
   const specialty = collapseSpaces(form.specialty);
-  const experience = String(form.experienceYears || '').trim();
-  const price = String(form.pricePerHour || '').trim();
+  let experience = String(form.experienceYears || '').trim();
+  let price = String(form.pricePerHour || '').trim();
   const about = String(form.about || '').trim();
 
   if (!fullName) errors.push('Укажите ФИО врача');
@@ -51,21 +108,34 @@ function validateDoctor(form, limits) {
   }
 
   if (!experience) errors.push('Укажите стаж');
-  else if (/^-/.test(experience)) errors.push('Стаж не может быть отрицательным');
-  else if (!INTEGER_RE.test(experience)) errors.push('Стаж должен быть целым числом без ведущих нулей');
   else {
-    const years = Number(experience);
-    if (years < limits.MIN_EXPERIENCE || years > limits.MAX_EXPERIENCE) {
-      errors.push(`Стаж должен быть от ${limits.MIN_EXPERIENCE} до ${limits.MAX_EXPERIENCE} лет`);
+    experience = stripLeadingPlus(experience);
+    if (isSignedZero(experience)) experience = '0';
+    const years = numericValue(experience);
+    if (Number.isFinite(years)) {
+      if (years < limits.MIN_EXPERIENCE || years > limits.MAX_EXPERIENCE) {
+        errors.push(`Стаж должен быть от ${limits.MIN_EXPERIENCE} до ${limits.MAX_EXPERIENCE} лет`);
+      } else if (!INTEGER_RE.test(experience)) {
+        errors.push('Стаж должен быть целым числом без ведущих нулей');
+      }
+    } else {
+      errors.push('Стаж должен быть целым числом без ведущих нулей');
     }
   }
 
   if (!price) errors.push('Укажите стоимость часа');
-  else if (!PRICE_RE.test(price)) errors.push('Стоимость часа должна быть числом, не больше двух знаков в копейках');
   else {
-    const amount = Number(price.replace(',', '.'));
-    if (!Number.isFinite(amount) || amount < limits.MIN_PRICE || amount > limits.MAX_PRICE) {
-      errors.push(`Стоимость часа должна быть от ${limits.MIN_PRICE} до ${limits.MAX_PRICE} BYN`);
+    price = stripLeadingPlus(price);
+    if (isSignedZero(price)) price = '0';
+    const amount = numericValue(price);
+    if (Number.isFinite(amount)) {
+      if (amount < limits.MIN_PRICE || amount > limits.MAX_PRICE) {
+        errors.push(`Стоимость часа должна быть от ${limits.MIN_PRICE} до ${limits.MAX_PRICE} BYN`);
+      } else if (fractionDigits(price) > 2 || !PRICE_RE.test(price.replace(',', '.'))) {
+        errors.push('Стоимость часа — не больше двух знаков после запятой');
+      }
+    } else {
+      errors.push('Стоимость часа — не больше двух знаков после запятой');
     }
   }
 
@@ -97,7 +167,16 @@ export default function Add() {
   }, []);
 
   function patch(field, value) {
-    setForm((current) => ({ ...current, [field]: value }));
+    const next = sanitizeField(field, value);
+    const maxLen = field === 'experienceYears'
+      ? String(limits.MAX_EXPERIENCE).length
+      : field === 'pricePerHour'
+        ? String(limits.MAX_PRICE).length + 3
+        : undefined;
+    setForm((current) => ({
+      ...current,
+      [field]: maxLen ? next.slice(0, maxLen) : next,
+    }));
   }
 
   async function onSubmit(event) {
@@ -143,16 +222,21 @@ export default function Add() {
         <label>
           ФИО
           <input
+            type="text"
             value={form.fullName}
             maxLength={limits.MAX_FULL_NAME}
+            autoComplete="name"
+            spellCheck="false"
             onChange={(event) => patch('fullName', event.target.value)}
           />
         </label>
         <label>
           Специализация
           <input
+            type="text"
             value={form.specialty}
             maxLength={limits.MAX_SPECIALTY}
+            autoComplete="off"
             onChange={(event) => patch('specialty', event.target.value)}
           />
         </label>
@@ -160,6 +244,10 @@ export default function Add() {
           <label>
             Стаж, лет
             <input
+              type="text"
+              inputMode="numeric"
+              maxLength={String(limits.MAX_EXPERIENCE).length}
+              autoComplete="off"
               value={form.experienceYears}
               onChange={(event) => patch('experienceYears', event.target.value)}
             />
@@ -167,6 +255,10 @@ export default function Add() {
           <label>
             Стоимость часа, BYN
             <input
+              type="text"
+              inputMode="decimal"
+              maxLength={String(limits.MAX_PRICE).length + 3}
+              autoComplete="off"
               value={form.pricePerHour}
               onChange={(event) => patch('pricePerHour', event.target.value)}
             />
