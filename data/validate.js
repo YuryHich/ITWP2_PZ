@@ -145,7 +145,7 @@ function parsePrice(raw, label = 'стоимость часа') {
   let text = stripLeadingPlus(asText(raw).trim());
   const { MIN_PRICE, MAX_PRICE } = getValidation();
   const rangeError = `${capitalize(label)} должна быть от ${MIN_PRICE} до ${MAX_PRICE} BYN`;
-  const formatError = `${capitalize(label)} — не больше двух знаков после запятой`;
+  const formatError = `${capitalize(label)} должна быть числом без ведущих нулей`;
   if (text.includes(',') && text.includes('.')) return { error: formatError };
   if (isSignedZero(text)) return { value: 0 };
   const normalized = text.includes(',') ? text.replace(',', '.') : text;
