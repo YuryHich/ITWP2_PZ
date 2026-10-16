@@ -87,10 +87,10 @@ main {
   margin: 0 0 8px;
   color: var(--warm);
   font-size: 0.78rem;
-  letter-spacing: 0.14em;
+  letter-spacing: 0.06em;
   text-transform: uppercase;
   overflow-wrap: anywhere;
-  word-break: break-word;
+  word-break: break-all;
 }
 
 h1 {
@@ -109,7 +109,7 @@ h1 {
   color: var(--muted);
   max-width: 100%;
   overflow-wrap: anywhere;
-  word-break: break-word;
+  word-break: break-all;
 }
 
 .grid {
@@ -148,7 +148,10 @@ h1 {
   padding: 28px;
   margin-top: 18px;
   max-width: 100%;
+  min-width: 0;
   overflow: hidden;
+  overflow-wrap: anywhere;
+  word-break: break-word;
 }
 
 .detail { max-width: 760px; overflow-wrap: anywhere; word-break: break-word; }
