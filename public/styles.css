@@ -104,7 +104,13 @@ h1 {
   word-break: break-word;
 }
 
-.lead { margin: 0; color: var(--muted); max-width: 62ch; }
+.lead {
+  margin: 0;
+  color: var(--muted);
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
 
 .grid {
   width: 100%;
@@ -141,9 +147,11 @@ h1 {
   box-shadow: var(--shadow);
   padding: 28px;
   margin-top: 18px;
+  max-width: 100%;
+  overflow: hidden;
 }
 
-.detail { max-width: 760px; }
+.detail { max-width: 760px; overflow-wrap: anywhere; word-break: break-word; }
 
 .facts {
   display: grid;

@@ -183,10 +183,10 @@
         if (amount < minPrice || amount > maxPrice) {
           errors.push('Стоимость часа должна быть от ' + minPrice + ' до ' + maxPrice + ' BYN');
         } else if (fractionDigits(price) > 2 || !PRICE_RE.test(price.replace(',', '.'))) {
-          errors.push('Стоимость часа — не больше двух знаков после запятой');
+          errors.push('Стоимость часа должна быть числом без ведущих нулей');
         }
       } else {
-        errors.push('Стоимость часа — не больше двух знаков после запятой');
+        errors.push('Стоимость часа должна быть числом без ведущих нулей');
       }
     }
 

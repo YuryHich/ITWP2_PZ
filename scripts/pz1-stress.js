@@ -146,7 +146,7 @@ async function run() {
     experienceYears: '3',
     pricePerHour: '1.234',
   });
-  check('three decimals', threeDec.errors.some((e) => /двух знаков после запятой/.test(e)));
+  check('three decimals', threeDec.errors.some((e) => /ведущих нулей/.test(e)));
 
   const zeroYears = validateDoctorInput({
     fullName: 'Иван Иванов',
