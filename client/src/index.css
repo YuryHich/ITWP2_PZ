@@ -124,9 +124,16 @@ h2 {
   font-family: var(--serif);
   font-size: 1.45rem;
   font-weight: 600;
+  overflow-wrap: anywhere;
+  word-break: break-word;
 }
 
-.lead, .prose p { color: var(--muted); max-width: 66ch; }
+.lead, .prose p {
+  color: var(--muted);
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
 
 .actions { display: flex; gap: 12px; margin-top: 18px; }
 
@@ -140,7 +147,7 @@ h2 {
 
 .cards {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   gap: 16px;
 }
 
@@ -150,13 +157,23 @@ h2 {
   border-radius: 18px;
   box-shadow: var(--shadow);
   padding: 22px;
+  min-width: 0;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  word-break: break-word;
 }
 
-.card p { margin: 0 0 10px; color: var(--muted); }
+.card p { margin: 0 0 10px; color: var(--muted); overflow-wrap: anywhere; word-break: break-word; }
 
 .meta { font-size: 0.92rem; }
 
-.detail, .form-card, .status-card, .prose { max-width: 760px; margin-top: 12px; }
+.detail, .form-card, .status-card, .prose {
+  max-width: 760px;
+  margin-top: 12px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
 
 .facts {
   display: grid;
@@ -266,7 +283,7 @@ input, select, textarea {
   overflow: auto;
   color: var(--ink);
 }
-.appointments { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.appointments { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; min-width: 0; }
 .appointments li {
   display: flex;
   align-items: center;
@@ -275,10 +292,20 @@ input, select, textarea {
   border: 1px solid var(--line);
   border-radius: 12px;
   padding: 12px;
+  min-width: 0;
+  overflow: hidden;
 }
-.appointments li div { display: grid; }
-.appointments li span, .total { color: var(--muted); }
-.appointments input { width: 4.5rem; }
+.appointments li div {
+  display: grid;
+  min-width: 0;
+  flex: 1;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+.appointments li span, .total { color: var(--muted); overflow-wrap: anywhere; word-break: break-word; }
+.appointments label { flex-shrink: 0; }
+.appointments input { width: 4.5rem; flex-shrink: 0; }
+.appointments .btn { flex-shrink: 0; }
 
 @media (max-width: 800px) {
   .cards, .facts, .split { grid-template-columns: 1fr; }

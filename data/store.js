@@ -187,7 +187,7 @@ async function addDoctor(input) {
   } else if (!Number.isFinite(pricePerHour)
     || ((String(priceText).replace(',', '.').split('.')[1] || '').length > 2)
     || !/^(0|[1-9]\d*)(?:\.\d{1,2})?$/.test(String(priceText).replace(',', '.').replace(/^[+-]?0(?:\.0+)?$/, '0'))) {
-    errors.push('Стоимость часа — не больше двух знаков после запятой');
+    errors.push('Стоимость часа должна быть числом без ведущих нулей');
   }
   if (about.length > limits.MAX_ABOUT) errors.push(`Описание не длиннее ${limits.MAX_ABOUT} символов`);
   if (errors.length) return { errors };

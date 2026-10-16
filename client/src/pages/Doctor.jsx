@@ -42,7 +42,7 @@ export default function Doctor() {
 
   return (
     <article className="card detail">
-      <button className="btn btn-ghost" type="button" onClick={() => navigate(-1)}>Назад</button>
+      <button className="btn btn-ghost" type="button" onClick={() => navigate(-1)}>{t.back}</button>
       {error && <p className="errors">{error}</p>}
       {!doctor && !error && <p className="hint">Загружаем карточку…</p>}
       {doctor && (
@@ -70,7 +70,7 @@ export default function Doctor() {
             >
               {booked ? t.booked : t.book}
             </button>
-            <Link to="/catalog">Ко всем врачам</Link>
+            <Link to="/catalog">{t.allDoctors}</Link>
           </p>
         </>
       )}

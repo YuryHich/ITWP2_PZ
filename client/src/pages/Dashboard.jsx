@@ -69,7 +69,7 @@ export default function Dashboard() {
       <p className="actions">
         <Link className="btn" to="/add">{t.add}</Link>
         <button className="btn btn-ghost" type="button" onClick={() => dispatch(clearAppointments())}>{t.clear}</button>
-        <button className="btn btn-ghost" type="button" onClick={onLogout}>Выйти</button>
+        <button className="btn btn-ghost" type="button" onClick={onLogout}>{t.logout}</button>
       </p>
     </section>
   );

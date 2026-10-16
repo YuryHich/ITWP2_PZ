@@ -132,10 +132,10 @@ function validateDoctor(form, limits) {
       if (amount < limits.MIN_PRICE || amount > limits.MAX_PRICE) {
         errors.push(`Стоимость часа должна быть от ${limits.MIN_PRICE} до ${limits.MAX_PRICE} BYN`);
       } else if (fractionDigits(price) > 2 || !PRICE_RE.test(price.replace(',', '.'))) {
-        errors.push('Стоимость часа — не больше двух знаков после запятой');
+        errors.push('Стоимость часа должна быть числом без ведущих нулей');
       }
     } else {
-      errors.push('Стоимость часа — не больше двух знаков после запятой');
+      errors.push('Стоимость часа должна быть числом без ведущих нулей');
     }
   }
 

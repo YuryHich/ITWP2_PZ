@@ -6,9 +6,9 @@ import { addItem, useAppointmentsDispatch, useAppointmentsState, useAppointmentL
 import { useErrorModal } from '../components/ErrorModal';
 
 const SORTS = [
-  { value: 'fullName', label: 'по имени' },
-  { value: 'pricePerHour', label: 'по цене' },
-  { value: 'rating', label: 'по рейтингу' },
+  { value: 'fullName', labelKey: 'sortName' },
+  { value: 'pricePerHour', labelKey: 'sortPrice' },
+  { value: 'rating', labelKey: 'sortRating' },
 ];
 
 export default function Catalog() {
@@ -39,16 +39,16 @@ export default function Catalog() {
     <section>
       <div className="section-head">
         <div>
-          <p className="eyebrow">Каталог</p>
+          <p className="eyebrow">{t.catalogLabel}</p>
           <h1>{t.doctors}</h1>
         </div>
         <label className="sort">
-          Порядок
+          {t.order}
           <select
             value={sort}
             onChange={(event) => setParams({ sort: event.target.value })}
           >
-            {SORTS.map((item) => <option key={item.value} value={item.value}>{item.label}</option>)}
+            {SORTS.map((item) => <option key={item.value} value={item.value}>{t[item.labelKey]}</option>)}
           </select>
         </label>
       </div>
@@ -59,9 +59,9 @@ export default function Catalog() {
             <p className="eyebrow">{doctor.specialty}</p>
             <h2>{doctor.fullName}</h2>
             <p>{doctor.about}</p>
-            <p className="meta">{doctor.pricePerHour} BYN / час · рейтинг {Number(doctor.rating).toFixed(1)}</p>
+            <p className="meta">{doctor.pricePerHour} BYN / {t.hour} · {t.rating} {Number(doctor.rating).toFixed(1)}</p>
             <p className="actions">
-              <Link to={`/catalog/${doctor.id}`}>Подробнее</Link>
+              <Link to={`/catalog/${doctor.id}`}>{t.more}</Link>
               <button
                 className="btn"
                 type="button"
