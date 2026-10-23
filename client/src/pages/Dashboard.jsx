@@ -31,10 +31,10 @@ export default function Dashboard() {
       <details className="drill" open>
         <summary>{t.drilling}</summary>
         <pre className="tree">{`App
- └ Header          получает userName, не показывает
-    └ Navigation   получает userName, не показывает
-       └ UserMenu  получает userName, не показывает
-          └ UserAvatar  показывает «${user?.name}»`}</pre>
+ └ Header          ${t.drillRecv}
+    └ Navigation   ${t.drillRecv}
+       └ UserMenu  ${t.drillRecv}
+          └ UserAvatar  ${t.drillShows} «${user?.name}»`}</pre>
         <p>{t.drillNote}</p>
       </details>
 

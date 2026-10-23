@@ -22,7 +22,7 @@ export default function Layout() {
       <main>
         <Outlet />
       </main>
-      <footer className="site-footer">MedConnect · клиент на React Router</footer>
+      <footer className="site-footer">{t.footer}</footer>
     </div>
   );
 }

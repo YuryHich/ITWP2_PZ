@@ -9,14 +9,14 @@ import './index.css';
 
 createRoot(document.getElementById('root')).render(
   <StrictMode>
-    <ErrorModalProvider>
-      <PreferencesProvider>
+    <PreferencesProvider>
+      <ErrorModalProvider>
         <AppointmentsProvider>
           <BrowserRouter>
             <App />
           </BrowserRouter>
         </AppointmentsProvider>
-      </PreferencesProvider>
-    </ErrorModalProvider>
+      </ErrorModalProvider>
+    </PreferencesProvider>
   </StrictMode>,
 );

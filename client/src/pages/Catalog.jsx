@@ -52,7 +52,7 @@ export default function Catalog() {
           </select>
         </label>
       </div>
-      {error && <p className="errors">{error}. Запустите сервер: npm run dev в корне проекта.</p>}
+      {error && <p className="errors">{error}. {t.catalogHint}</p>}
       <div className="cards">
         {doctors.map((doctor) => (
           <article className="card" key={doctor.id}>

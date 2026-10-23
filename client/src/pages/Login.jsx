@@ -3,6 +3,7 @@ import { useLocation, useNavigate } from 'react-router-dom';
 import { getUser, login } from '../auth';
 import { getLimits } from '../api';
 import { useErrorModal } from '../components/ErrorModal';
+import { usePreferences } from '../context/PreferencesContext';
 
 export default function Login() {
   const navigate = useNavigate();
@@ -11,6 +12,7 @@ export default function Login() {
   const [name, setName] = useState(existing?.name || 'Анна Соколова');
   const [maxName, setMaxName] = useState(120);
   const { showError } = useErrorModal();
+  const { t } = usePreferences();
 
   useEffect(() => {
     getLimits().then((limits) => {
@@ -41,21 +43,18 @@ export default function Login() {
 
   return (
     <section className="card form-card">
-      <p className="eyebrow">Имитация входа</p>
-      <h1>Вход</h1>
+      <p className="eyebrow">{t.loginEyebrow}</p>
+      <h1>{t.login}</h1>
       {location.state?.from && (
-        <p className="errors">Код 401 · Чтобы открыть кабинет, сначала войдите.</p>
+        <p className="errors">{t.loginNeedAuth}</p>
       )}
-      <p className="lead">
-        Пароля нет: имя сохраняется в браузере и открывает кабинет. Если вы пришли
-        с закрытой страницы, после входа вернётесь именно на неё.
-      </p>
+      <p className="lead">{t.loginLead}</p>
       <form onSubmit={onSubmit}>
         <label>
-          Как к вам обращаться
+          {t.loginName}
           <input value={name} onChange={(event) => setName(event.target.value)} required maxLength={maxName} />
         </label>
-        <button className="btn" type="submit">Войти в кабинет</button>
+        <button className="btn" type="submit">{t.loginSubmit}</button>
       </form>
     </section>
   );

@@ -44,17 +44,17 @@ export default function Doctor() {
     <article className="card detail">
       <button className="btn btn-ghost" type="button" onClick={() => navigate(-1)}>{t.back}</button>
       {error && <p className="errors">{error}</p>}
-      {!doctor && !error && <p className="hint">Загружаем карточку…</p>}
+      {!doctor && !error && <p className="hint">{t.loadingCard}</p>}
       {doctor && (
         <>
           <p className="eyebrow">{doctor.specialty}</p>
           <h1>{doctor.fullName}</h1>
           <p className="lead">{doctor.about}</p>
           <dl className="facts">
-            <div><dt>Стаж</dt><dd>{doctor.experienceYears} лет</dd></div>
-            <div><dt>Час приёма</dt><dd>{doctor.pricePerHour} BYN</dd></div>
-            <div><dt>Рейтинг</dt><dd>{Number(doctor.rating).toFixed(1)}</dd></div>
-            <div><dt>Номер</dt><dd>{doctor.id}</dd></div>
+            <div><dt>{t.experience}</dt><dd>{doctor.experienceYears} {t.years}</dd></div>
+            <div><dt>{t.visitHour}</dt><dd>{doctor.pricePerHour} BYN</dd></div>
+            <div><dt>{t.ratingLabel}</dt><dd>{Number(doctor.rating).toFixed(1)}</dd></div>
+            <div><dt>{t.idLabel}</dt><dd>{doctor.id}</dd></div>
           </dl>
           <p className="actions">
             <button

@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { getLimits, sendJson } from '../api';
 import { useErrorModal } from '../components/ErrorModal';
+import { usePreferences } from '../context/PreferencesContext';
 
 const NAME_RE = /^[A-Za-zА-Яа-яЁёІіЎў'’.\-]+(?:\s+[A-Za-zА-Яа-яЁёІіЎў'’.\-]+){1,4}$/;
 const SPECIALTY_RE = /^[A-Za-zА-Яа-яЁёІіЎў0-9\s\-]+$/;
@@ -149,6 +150,7 @@ function validateDoctor(form, limits) {
 
 export default function Add() {
   const navigate = useNavigate();
+  const { t } = usePreferences();
   const { showError } = useErrorModal();
   const [limits, setLimits] = useState(DEFAULTS);
   const [busy, setBusy] = useState(false);
@@ -215,12 +217,12 @@ export default function Add() {
 
   return (
     <section className="card form-card">
-      <p className="eyebrow">Только для вошедшего пользователя</p>
-      <h1>Новая карточка врача</h1>
-      <p className="lead">После отправки запись сохранится через API. Лимиты читаются из config/validation.txt.</p>
+      <p className="eyebrow">{t.addEyebrow}</p>
+      <h1>{t.addTitle}</h1>
+      <p className="lead">{t.addLead}</p>
       <form onSubmit={onSubmit} noValidate>
         <label>
-          ФИО
+          {t.fullName}
           <input
             type="text"
             value={form.fullName}
@@ -231,7 +233,7 @@ export default function Add() {
           />
         </label>
         <label>
-          Специализация
+          {t.specialty}
           <input
             type="text"
             value={form.specialty}
@@ -242,7 +244,7 @@ export default function Add() {
         </label>
         <div className="split">
           <label>
-            Стаж, лет
+            {t.experienceYears}
             <input
               type="text"
               inputMode="numeric"
@@ -253,7 +255,7 @@ export default function Add() {
             />
           </label>
           <label>
-            Стоимость часа, BYN
+            {t.pricePerHour}
             <input
               type="text"
               inputMode="decimal"
@@ -265,7 +267,7 @@ export default function Add() {
           </label>
         </div>
         <label>
-          О враче
+          {t.aboutDoctor}
           <textarea
             rows={4}
             maxLength={limits.MAX_ABOUT}
@@ -273,7 +275,7 @@ export default function Add() {
             onChange={(event) => patch('about', event.target.value)}
           />
         </label>
-        <button className="btn" type="submit" disabled={busy}>Добавить</button>
+        <button className="btn" type="submit" disabled={busy}>{t.submitAdd}</button>
       </form>
     </section>
   );
