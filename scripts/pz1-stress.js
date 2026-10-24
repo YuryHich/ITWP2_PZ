@@ -113,6 +113,22 @@ async function run() {
   check('name collapsed', ok.values.fullName === 'Анна Петрова');
   check('price comma', ok.values.pricePerHour === 60.5);
 
+  const leadingExp = validateDoctorInput({
+    fullName: 'Иван Иванов',
+    specialty: 'Хирург',
+    experienceYears: '00',
+    pricePerHour: '10',
+  });
+  check('experience 00 rejected', !leadingExp.ok && leadingExp.errors.some((e) => /ведущих нулей/.test(e)));
+
+  const digitsSpecialty = validateDoctorInput({
+    fullName: 'Иван Иванов',
+    specialty: '12',
+    experienceYears: '3',
+    pricePerHour: '10',
+  });
+  check('digits-only specialty rejected', !digitsSpecialty.ok);
+
   const signedZero = validateDoctorInput({
     fullName: 'Иван Иванов',
     specialty: 'Хирург',

@@ -91,8 +91,8 @@ function numericValue(text) {
 }
 
 function isSignedZero(text) {
-  const value = numericValue(stripLeadingPlus(text));
-  return text !== '' && Number.isFinite(value) && value === 0;
+  const normalized = stripLeadingPlus(String(text || '').trim());
+  return /^-?0(?:[.,]0+)?$/.test(normalized);
 }
 
 function fractionDigits(text) {
@@ -109,7 +109,7 @@ function parseWholeNumber(raw, label, min, max) {
   }
   let text = stripLeadingPlus(asText(raw).trim());
   if (isSignedZero(text)) text = '0';
-  const rangeError = `${capitalize(label)} должен быть от ${min} до ${max}`;
+  const rangeError = `${capitalize(label)} должен быть от ${min} до ${max} лет`;
   const formatError = `${capitalize(label)} должен быть целым числом без ведущих нулей`;
   const numeric = numericValue(text);
   if (Number.isFinite(numeric)) {

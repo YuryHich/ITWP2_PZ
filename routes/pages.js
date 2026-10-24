@@ -78,12 +78,19 @@ router.get('/item/:id', neverCrash((req, res, next) => {
 }));
 router.all('/item/:id', methodNotAllowed(['GET', 'HEAD']));
 
+function existingDoctorKeys() {
+  return store.listDoctors().map((doctor) => (
+    `${String(doctor.fullName || '').trim().toLowerCase()}\n${String(doctor.specialty || '').trim().toLowerCase()}`
+  ));
+}
+
 router.get('/add', requireAuth, neverCrash((req, res) => {
   res.render('add', {
     title: 'Новая карточка',
     form: formSnapshot({}),
     errors: [],
     fieldErrors: {},
+    existingKeys: existingDoctorKeys(),
   });
 }));
 
@@ -113,11 +120,7 @@ router.post(
         form: form || formSnapshot(req.body),
         errors,
         fieldErrors: fieldErrors || {},
-        notices: [{
-          type: 'error',
-          status: 400,
-          text: 'Карточка не сохранена. Исправьте отмеченные поля и отправьте форму снова.',
-        }],
+        existingKeys: existingDoctorKeys(),
       });
     }
 
