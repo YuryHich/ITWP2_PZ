@@ -67,8 +67,4 @@ router.get('/login', neverCrash((req, res) => {
 router.post('/login', neverCrash(login));
 router.get('/logout', neverCrash(logout));
 
-router.get('/cause-error', neverCrash((req, res, next) => {
-  next(Object.assign(new Error('Демонстрационная ошибка сервера'), { status: 500 }));
-}));
-
 module.exports = router;

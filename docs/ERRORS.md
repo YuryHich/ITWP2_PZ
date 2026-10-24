@@ -23,6 +23,6 @@ API отвечает JSON `{ "error": { "status", "code", "message", "details?" 
 | 409 | Удаление врача со связями | нельзя удалить, пока есть отзывы/слоты | DELETE `/api/doctors/1` |
 | 413 | Слишком большое тело | payload too large | JSON с огромным `about` |
 | 429 | Частые POST/PUT/PATCH/DELETE | too many requests | Спам POST `/api/doctors` |
-| 500 | Демо | страница 500 | GET `/cause-error` |
+| 500 | Нет чтения `data/store.json` | страница 500 или JSON `error.status=500` | Снять право чтения с файла хранилища и открыть `/` или `GET /api/doctors` |
 
 Лимиты меняются в `config/validation.txt` без правки кода.

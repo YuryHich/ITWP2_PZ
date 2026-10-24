@@ -17,6 +17,14 @@ function storeFile() {
   return process.env.STORE_PATH || DEFAULT_STORE;
 }
 
+function assertStoreReadable() {
+  try {
+    fs.readFileSync(storeFile());
+  } catch (err) {
+    throw httpError(500, 'Не удалось прочитать файл хранилища');
+  }
+}
+
 function persist() {
   const file = storeFile();
   const payload = `${JSON.stringify({ doctors, consultations, reviews, nextId }, null, 2)}\n`;
@@ -101,16 +109,19 @@ function paginate(items, query, sortFields) {
 }
 
 function findDoctor(id) {
+  assertStoreReadable();
   const parsed = parseId(id);
   if (parsed == null) return null;
   return doctors.find((doctor) => doctor.id === parsed) || null;
 }
 
 function listDoctors() {
+  assertStoreReadable();
   return doctors;
 }
 
 function queryDoctors(query) {
+  assertStoreReadable();
   let items = [...doctors];
   if (query.specialty) {
     const specialty = String(query.specialty).toLowerCase();
@@ -210,16 +221,19 @@ function addDoctor(input) {
 }
 
 function findConsultation(id) {
+  assertStoreReadable();
   const parsed = parseId(id);
   if (parsed == null) return null;
   return consultations.find((item) => item.id === parsed) || null;
 }
 
 function consultationsOf(doctorId) {
+  assertStoreReadable();
   return consultations.filter((item) => item.doctorId === Number(doctorId));
 }
 
 function queryConsultations(query) {
+  assertStoreReadable();
   let items = [...consultations];
   if (query.doctorId) {
     const id = parseId(String(query.doctorId));
@@ -311,12 +325,14 @@ function cancelConsultation(id) {
 }
 
 function findReview(id) {
+  assertStoreReadable();
   const parsed = parseId(id);
   if (parsed == null) return null;
   return reviews.find((item) => item.id === parsed) || null;
 }
 
 function reviewsOf(doctorId) {
+  assertStoreReadable();
   return reviews.filter((item) => item.doctorId === Number(doctorId));
 }
 
@@ -335,6 +351,7 @@ function refreshRating(doctorId) {
 }
 
 function queryReviews(query) {
+  assertStoreReadable();
   let items = [...reviews];
   if (query.doctorId) {
     const id = parseId(String(query.doctorId));

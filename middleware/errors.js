@@ -16,7 +16,6 @@ function publicMessage(err, status) {
   if (err && err.type === 'entity.parse.failed') return 'Тело запроса не является JSON.';
   if (err && err instanceof SyntaxError && status === 400) return 'Тело запроса не является JSON.';
   if (err && err.expose && err.message) return err.message;
-  if (status === 500 && err && err.message === 'Демонстрационная ошибка сервера') return err.message;
   if (status === 500) return 'Внутренняя ошибка сервера';
   return (err && err.message) || 'Ошибка запроса';
 }

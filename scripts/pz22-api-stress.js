@@ -249,11 +249,19 @@ async function run() {
     const freeDel = await request(server, { method: 'DELETE', path: `/api/doctors/${freeId}`, cookies: auth });
     check('delete free 204', freeDel.status === 204 && freeDel.raw === '');
 
-    const boom = await request(server, { path: '/cause-error', headers: { Accept: 'application/json' } });
-    check('cause-error has status', boom.status >= 400 && boom.status < 600);
+    const hidden = `${process.env.STORE_PATH}.hidden`;
+    fs.renameSync(process.env.STORE_PATH, hidden);
+    const boom = await request(server, { path: '/api/doctors' });
+    check('unreadable store 500', boom.status === 500 && boom.json && boom.json.error && boom.json.error.status === 500, boom.raw.slice(0, 180));
+    const htmlBoom = await request(server, { path: '/', headers: { Accept: 'text/html' } });
+    check('unreadable store html 500', htmlBoom.status === 500);
+    fs.renameSync(hidden, process.env.STORE_PATH);
 
     const afterCrash = await request(server, { path: '/api/doctors' });
     check('server alive after error', afterCrash.status === 200);
+
+    const goneRoute = await request(server, { path: '/cause-error', headers: { Accept: 'application/json' } });
+    check('old cause-error is 404', goneRoute.status === 404);
 
     const guestAdd = await request(server, { path: '/add', headers: { Accept: 'text/html' } });
     check('guest GET /add redirect', guestAdd.status === 302 || guestAdd.status === 401);
