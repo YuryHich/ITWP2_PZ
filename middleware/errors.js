@@ -34,9 +34,6 @@ const FALLBACK = {
 };
 
 function publicMessage(err, status) {
-  if (status === 500 && err && err.message === 'Демонстрационная ошибка сервера') {
-    return err.message;
-  }
   if (err && err.type === 'entity.too.large') return FALLBACK[413];
   if (err && err.type === 'entity.parse.failed') {
     return 'Тело запроса содержит некорректный JSON.';

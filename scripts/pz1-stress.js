@@ -321,9 +321,14 @@ async function run() {
     const postHome = await request(server, { method: 'POST', path: '/', body: 'a=1' });
     check('POST / 405', postHome.status === 405);
 
-    const boom = await request(server, { path: '/cause-error' });
-    check('cause-error 500', boom.status === 500);
+    const hidden = `${process.env.STORE_PATH}.hidden`;
+    fs.renameSync(process.env.STORE_PATH, hidden);
+    const boom = await request(server, { path: '/' });
+    check('unreadable store 500', boom.status === 500);
     check('500 page rendered', boom.body.includes('500'));
+    fs.renameSync(hidden, process.env.STORE_PATH);
+    const goneRoute = await request(server, { path: '/cause-error' });
+    check('old cause-error is 404', goneRoute.status === 404);
 
     const badCookie = await request(server, {
       path: '/',

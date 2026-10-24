@@ -13,6 +13,7 @@ const {
   validateDoctorInput,
 } = require('./validate');
 const { writeError } = require('../lib/fileLog');
+const { HttpError } = require('../middleware/httpError');
 
 const SEED_FILE = path.join(__dirname, 'seed.json');
 const DEFAULT_STORE = path.join(__dirname, 'store.json');
@@ -22,6 +23,14 @@ let nextDoctorId = 1;
 
 function storeFile() {
   return process.env.STORE_PATH || DEFAULT_STORE;
+}
+
+function assertStoreReadable() {
+  try {
+    fs.readFileSync(storeFile());
+  } catch (err) {
+    throw new HttpError(500, 'Не удалось прочитать файл хранилища');
+  }
 }
 
 function persist() {
@@ -70,10 +79,12 @@ function cloneDoctor(doctor) {
 }
 
 function listDoctors() {
+  assertStoreReadable();
   return doctors.map(cloneDoctor);
 }
 
 function findDoctor(id) {
+  assertStoreReadable();
   const parsed = parseDoctorId(id);
   if (parsed == null) return null;
   const doctor = doctors.find((item) => item.id === parsed);

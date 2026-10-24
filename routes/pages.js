@@ -150,9 +150,4 @@ router.all('/login', methodNotAllowed(['GET', 'HEAD', 'POST']));
 router.get('/logout', neverCrash(logout));
 router.all('/logout', methodNotAllowed(['GET', 'HEAD']));
 
-router.get('/cause-error', neverCrash((req, res, next) => {
-  next(Object.assign(new Error('Демонстрационная ошибка сервера'), { status: 500 }));
-}));
-router.all('/cause-error', methodNotAllowed(['GET', 'HEAD']));
-
 module.exports = router;
