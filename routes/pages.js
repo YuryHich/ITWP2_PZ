@@ -6,6 +6,12 @@ const { neverCrash, httpError } = require('../lib/httpError');
 
 const router = express.Router();
 
+function existingDoctorKeys() {
+  return store.listDoctors().map((doctor) => (
+    `${String(doctor.fullName || '').trim().toLowerCase()}\n${String(doctor.specialty || '').trim().toLowerCase()}`
+  ));
+}
+
 router.get('/', neverCrash((req, res) => {
   res.render('index', {
     title: 'Врачи',
@@ -28,7 +34,12 @@ router.get('/item/:id', neverCrash((req, res, next) => {
 }));
 
 router.get('/add', requireAuth, neverCrash((req, res) => {
-  res.render('add', { title: 'Новая карточка', form: {}, errors: [] });
+  res.render('add', {
+    title: 'Новая карточка',
+    form: {},
+    errors: [],
+    existingKeys: existingDoctorKeys(),
+  });
 }));
 
 router.post('/add', requireAuth, trimBody, neverCrash((req, res) => {
@@ -38,6 +49,7 @@ router.post('/add', requireAuth, trimBody, neverCrash((req, res) => {
       title: 'Новая карточка',
       form: form || req.body,
       errors,
+      existingKeys: existingDoctorKeys(),
     });
   }
   res.redirect('/');

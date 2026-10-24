@@ -24,6 +24,7 @@
     data-max-experience="<%= limits.MAX_EXPERIENCE %>"
     data-min-price="<%= limits.MIN_PRICE %>"
     data-max-price="<%= limits.MAX_PRICE %>"
+    data-existing="<%= JSON.stringify(typeof existingKeys !== 'undefined' && existingKeys ? existingKeys : []) %>"
   >
     <label>
       ФИО

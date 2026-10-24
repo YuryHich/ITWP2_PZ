@@ -1,3 +1,4 @@
+const fs = require('fs');
 const http = require('http');
 const os = require('os');
 const path = require('path');
@@ -13,9 +14,11 @@ function request(server, { method = 'GET', path = '/', headers = {}, body, json,
     let payload = body;
     if (json !== undefined) {
       payload = JSON.stringify(json);
-      reqHeaders['Content-Type'] = 'application/json';
+      reqHeaders['Content-Type'] = reqHeaders['Content-Type'] || 'application/json';
     }
-    if (payload != null) reqHeaders['Content-Length'] = Buffer.byteLength(payload);
+    if (payload != null && reqHeaders['Content-Length'] == null) {
+      reqHeaders['Content-Length'] = Buffer.byteLength(payload);
+    }
     const req = http.request({
       hostname: '127.0.0.1',
       port: server.address().port,
@@ -29,7 +32,12 @@ function request(server, { method = 'GET', path = '/', headers = {}, body, json,
         const raw = Buffer.concat(chunks).toString('utf8');
         let parsed = null;
         try { parsed = JSON.parse(raw); } catch (err) { parsed = null; }
-        resolve({ status: res.statusCode, raw, json: parsed });
+        resolve({
+          status: res.statusCode,
+          raw,
+          json: parsed,
+          location: res.headers.location,
+        });
       });
     });
     req.on('error', reject);
@@ -65,9 +73,13 @@ async function run() {
 
     const list = await request(server, { path: '/api/doctors' });
     check('GET doctors 200', list.status === 200 && Array.isArray(list.json.data));
+    check('doctors have meta', list.json.meta && list.json.meta.total >= 1);
 
     const badId = await request(server, { path: '/api/doctors/abc' });
     check('bad id 400', badId.status === 400 && badId.json.error.status === 400);
+
+    const leadingId = await request(server, { path: '/api/doctors/01' });
+    check('leading zero id 400', leadingId.status === 400);
 
     const missing = await request(server, { path: '/api/doctors/999999' });
     check('missing 404', missing.status === 404 && missing.json.error.status === 404);
@@ -81,11 +93,23 @@ async function run() {
     const empty = await request(server, { method: 'POST', path: '/api/doctors', cookies: auth, json: {} });
     check('empty body 400', empty.status === 400);
 
+    const extra = await request(server, {
+      method: 'POST', path: '/api/doctors', cookies: auth,
+      json: { ...doctor, fullName: 'Лишний Ключев', admin: true },
+    });
+    check('extra key 400', extra.status === 400);
+
     const zeros = await request(server, {
       method: 'POST', path: '/api/doctors', cookies: auth,
       json: { ...doctor, fullName: 'Ноль Нулев', pricePerHour: '01.5' },
     });
     check('leading zero price 400', zeros.status === 400);
+
+    const exp00 = await request(server, {
+      method: 'POST', path: '/api/doctors', cookies: auth,
+      json: { ...doctor, fullName: 'Ноль Стажев', experienceYears: '00' },
+    });
+    check('experience 00 400', exp00.status === 400);
 
     const neg = await request(server, {
       method: 'POST', path: '/api/doctors', cookies: auth,
@@ -101,10 +125,27 @@ async function run() {
 
     const created = await request(server, { method: 'POST', path: '/api/doctors', cookies: auth, json: doctor });
     check('create 201', created.status === 201 && created.json.data && created.json.data.id);
+    check('create location', String(created.location || '').includes(`/api/doctors/${created.json && created.json.data && created.json.data.id}`));
     const id = created.json && created.json.data && created.json.data.id;
 
     const dup = await request(server, { method: 'POST', path: '/api/doctors', cookies: auth, json: doctor });
     check('duplicate 409', dup.status === 409 && dup.json.error.status === 409);
+
+    const patched = await request(server, {
+      method: 'PATCH', path: `/api/doctors/${id}`, cookies: auth, json: { pricePerHour: 41 },
+    });
+    check('patch 200', patched.status === 200 && patched.json.data.pricePerHour === 41);
+
+    const emptyPatch = await request(server, {
+      method: 'PATCH', path: `/api/doctors/${id}`, cookies: auth, json: {},
+    });
+    check('empty patch 400', emptyPatch.status === 400);
+
+    const replaced = await request(server, {
+      method: 'PUT', path: `/api/doctors/${id}`, cookies: auth,
+      json: { ...doctor, specialty: 'Хирург', pricePerHour: 42 },
+    });
+    check('put 200', replaced.status === 200 && replaced.json.data.specialty === 'Хирург');
 
     const broken = await request(server, {
       method: 'POST', path: '/api/doctors', cookies: auth,
@@ -112,6 +153,11 @@ async function run() {
       body: '{not json',
     });
     check('broken json 400', broken.status === 400);
+
+    const asArray = await request(server, {
+      method: 'POST', path: '/api/doctors', cookies: auth, json: [doctor],
+    });
+    check('json array 400', asArray.status === 400);
 
     const huge = await request(server, {
       method: 'POST', path: '/api/doctors', cookies: auth,
@@ -122,8 +168,14 @@ async function run() {
     const badPage = await request(server, { path: '/api/doctors?page=-1' });
     check('bad page 400', badPage.status === 400);
 
+    const badOrder = await request(server, { path: '/api/doctors?order=sideways' });
+    check('bad order 400', badOrder.status === 400);
+
+    const nested = await request(server, { path: `/api/doctors/${id}/consultations` });
+    check('doctor consultations 200', nested.status === 200 && Array.isArray(nested.json.data));
+
     const slot = {
-      doctorId: id || 1,
+      doctorId: id,
       patientName: 'Пациент Пациентов',
       date: '2026-11-01',
       startTime: '10:00',
@@ -132,24 +184,86 @@ async function run() {
       price: 50,
     };
     const firstSlot = await request(server, { method: 'POST', path: '/api/consultations', cookies: auth, json: slot });
-    check('slot 201', firstSlot.status === 201 || firstSlot.status === 400);
+    check('slot 201', firstSlot.status === 201, firstSlot.raw.slice(0, 180));
+    const slotId = firstSlot.json && firstSlot.json.data && firstSlot.json.data.id;
+
     const clash = await request(server, {
       method: 'POST', path: '/api/consultations', cookies: auth,
       json: { ...slot, patientName: 'Другой Пациентов', startTime: '10:30', endTime: '11:30' },
     });
-    if (firstSlot.status === 201) {
-      check('overlap 409', clash.status === 409);
-      const busyDel = await request(server, { method: 'DELETE', path: `/api/doctors/${id}`, cookies: auth });
-      check('delete busy 409', busyDel.status === 409);
+    check('overlap 409', clash.status === 409);
+
+    const inverted = await request(server, {
+      method: 'POST', path: '/api/consultations', cookies: auth,
+      json: { ...slot, date: '2026-11-02', startTime: '12:00', endTime: '11:00' },
+    });
+    check('end before start 400', inverted.status === 400);
+
+    const noDoctor = await request(server, {
+      method: 'POST', path: '/api/consultations', cookies: auth,
+      json: { ...slot, doctorId: 999999, date: '2026-11-03' },
+    });
+    check('unknown doctorId 400', noDoctor.status === 400);
+
+    if (slotId) {
+      const cancelled = await request(server, {
+        method: 'POST', path: `/api/consultations/${slotId}/cancel`, cookies: auth,
+      });
+      check('cancel 200', cancelled.status === 200 && cancelled.json.data.status === 'cancelled');
+
+      const patchedSlot = await request(server, {
+        method: 'PATCH', path: `/api/consultations/${slotId}`, cookies: auth,
+        json: { price: 51 },
+      });
+      check('patch consultation 200', patchedSlot.status === 200 && patchedSlot.json.data.price === 51);
     }
+
+    const busyDel = await request(server, { method: 'DELETE', path: `/api/doctors/${id}`, cookies: auth });
+    check('delete busy 409', busyDel.status === 409);
+
+    const reviewBadRating = await request(server, {
+      method: 'POST', path: '/api/reviews', cookies: auth,
+      json: { doctorId: 4, author: 'Гость Тестов', rating: 9, comment: 'Слишком высокая оценка' },
+    });
+    check('review rating 400', reviewBadRating.status === 400);
+
+    const reviewMissingDoctor = await request(server, {
+      method: 'POST', path: '/api/reviews', cookies: auth,
+      json: { doctorId: 999999, author: 'Гость Тестов', rating: 5, comment: 'Нет такого врача в каталоге' },
+    });
+    check('review missing doctor 400', reviewMissingDoctor.status === 400);
+
+    const reviewOk = await request(server, {
+      method: 'POST', path: '/api/reviews', cookies: auth,
+      json: { doctorId: 4, author: 'Гость Тестов', rating: 5, comment: 'Понятно объяснил, когда нужен очный осмотр.' },
+    });
+    check('review 201', reviewOk.status === 201 && reviewOk.json.data && reviewOk.json.data.id);
+    const doctorAfterReview = await request(server, { path: '/api/doctors/4' });
+    check('rating recalculated', doctorAfterReview.status === 200 && Number(doctorAfterReview.json.data.rating) > 0);
+
+    const free = await request(server, {
+      method: 'POST', path: '/api/doctors', cookies: auth,
+      json: { fullName: 'Свободный Врачев', specialty: 'ЛОР', experienceYears: 2, pricePerHour: 20 },
+    });
+    const freeId = free.json && free.json.data && free.json.data.id;
+    const freeDel = await request(server, { method: 'DELETE', path: `/api/doctors/${freeId}`, cookies: auth });
+    check('delete free 204', freeDel.status === 204 && freeDel.raw === '');
 
     const boom = await request(server, { path: '/cause-error', headers: { Accept: 'application/json' } });
     check('cause-error has status', boom.status >= 400 && boom.status < 600);
 
     const afterCrash = await request(server, { path: '/api/doctors' });
     check('server alive after error', afterCrash.status === 200);
+
+    const guestAdd = await request(server, { path: '/add', headers: { Accept: 'text/html' } });
+    check('guest GET /add redirect', guestAdd.status === 302 || guestAdd.status === 401);
+
+    const htmlItem = await request(server, { path: '/item/abc', headers: { Accept: 'text/html' } });
+    check('html bad id 400', htmlItem.status === 400);
   } finally {
     await new Promise((resolve) => server.close(resolve));
+    try { fs.unlinkSync(process.env.STORE_PATH); } catch (err) { /* ignore */ }
+    try { fs.unlinkSync(`${process.env.STORE_PATH}.tmp`); } catch (err) { /* ignore */ }
   }
 
   console.log(`passed ${passed.length}, failed ${failed.length}`);

@@ -29,8 +29,8 @@
   }
 
   function isSignedZero(text) {
-    var value = numericValue(stripLeadingPlus(text));
-    return text !== '' && isFinite(value) && value === 0;
+    var normalized = stripLeadingPlus(String(text || '').trim());
+    return /^-?0(?:[.,]0+)?$/.test(normalized);
   }
 
   function fractionDigits(text) {
@@ -154,7 +154,7 @@
     if (!specialty) errors.push('Укажите специализацию');
     else if (specialty.length > maxSpecialty) errors.push('Специализация не длиннее ' + maxSpecialty + ' символов');
     else if (HTML_META_RE.test(specialty) || URL_RE.test(specialty)) errors.push('Специализация содержит недопустимые символы');
-    else if (specialty.length < 2 || !SPECIALTY_RE.test(specialty)) {
+    else if (specialty.length < 2 || letterCount(specialty) < 2 || !SPECIALTY_RE.test(specialty)) {
       errors.push('Специализация: буквы, цифры, пробел и дефис');
     }
 
@@ -195,6 +195,21 @@
     }
     if (about.length > maxAbout) errors.push('Описание не длиннее ' + maxAbout + ' символов');
 
+    if (!errors.length) {
+      var existing = [];
+      try {
+        existing = JSON.parse(form.getAttribute('data-existing') || '[]');
+      } catch (err) {
+        existing = [];
+      }
+      if (Array.isArray(existing)) {
+        var key = (fullName + '\n' + specialty).toLowerCase();
+        if (existing.indexOf(key) !== -1) {
+          errors.push('Такой врач с этой специализацией уже есть в списке');
+        }
+      }
+    }
+
     return errors;
   }
 
@@ -202,7 +217,6 @@
     form.addEventListener('submit', function (event) {
       if (form.getAttribute('data-sent') === '1') {
         event.preventDefault();
-        showModal('Подождите', ['Запрос уже отправляется. Не нажимайте кнопку повторно.'], 'Код 429');
         return;
       }
 

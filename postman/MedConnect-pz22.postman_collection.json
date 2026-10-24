@@ -135,6 +135,43 @@
     {
       "name": "409 удалить врача с отзывами",
       "request": { "method": "DELETE", "url": "{{baseUrl}}/api/doctors/1" }
+    },
+    {
+      "name": "400 ведущий ноль id",
+      "request": { "method": "GET", "url": "{{baseUrl}}/api/doctors/01" }
+    },
+    {
+      "name": "400 пустой PATCH",
+      "request": {
+        "method": "PATCH",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": { "mode": "raw", "raw": "{}" },
+        "url": "{{baseUrl}}/api/doctors/1"
+      }
+    },
+    {
+      "name": "400 лишний ключ",
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"fullName\": \"Лишний Ключев\",\n  \"specialty\": \"Терапевт\",\n  \"experienceYears\": 3,\n  \"pricePerHour\": 40,\n  \"admin\": true\n}"
+        },
+        "url": "{{baseUrl}}/api/doctors"
+      }
+    },
+    {
+      "name": "409 пересечение слота",
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"doctorId\": 1,\n  \"patientName\": \"Другой Пациентов\",\n  \"date\": \"2026-10-12\",\n  \"startTime\": \"09:30\",\n  \"endTime\": \"10:30\",\n  \"format\": \"video\",\n  \"price\": 80\n}"
+        },
+        "url": "{{baseUrl}}/api/consultations"
+      }
     }
   ]
 }

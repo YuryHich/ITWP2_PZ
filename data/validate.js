@@ -105,8 +105,8 @@ function numericValue(text) {
 }
 
 function isSignedZero(text) {
-  const value = numericValue(stripLeadingPlus(text));
-  return text !== '' && Number.isFinite(value) && value === 0;
+  const normalized = stripLeadingPlus(String(text || '').trim());
+  return /^-?0(?:[.,]0+)?$/.test(normalized);
 }
 
 function fractionDigits(text) {
