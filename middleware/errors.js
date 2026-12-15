@@ -29,7 +29,7 @@ function normalizeStatus(err) {
 }
 
 function fillLocals(req, res) {
-  res.locals.user = res.locals.user || { name: 'Гость', role: 'guest' };
+  res.locals.user = res.locals.user || { name: 'Не авторизован', role: 'guest' };
   res.locals.path = res.locals.path || '';
   res.locals.notices = res.locals.notices || [];
   res.locals.limits = res.locals.limits || getValidation();

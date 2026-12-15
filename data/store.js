@@ -3,7 +3,13 @@ const path = require('path');
 const { getValidation } = require('../config/loadValidation');
 const { httpError } = require('../lib/httpError');
 const { writeError } = require('../lib/fileLog');
-const { validateDoctorInput, toMinutes } = require('./validate');
+const {
+  validateDoctorInput,
+  parseConsultationFields,
+  parseReviewFields,
+  isPlainObject,
+  toMinutes,
+} = require('./validate');
 
 const SEED_FILE = path.join(__dirname, 'seed.json');
 const DEFAULT_STORE = path.join(__dirname, 'store.json');
@@ -12,16 +18,138 @@ let doctors = [];
 let consultations = [];
 let reviews = [];
 const nextId = { doctors: 1, consultations: 1, reviews: 1 };
+let snapshotStamp = null;
+let loadedOnce = false;
+
+const DOCTOR_STORED_KEYS = new Set(['id', 'fullName', 'specialty', 'experienceYears', 'pricePerHour', 'rating', 'about']);
+const CONSULTATION_STORED_KEYS = new Set(['id', 'doctorId', 'patientName', 'date', 'startTime', 'endTime', 'format', 'status', 'price']);
+const REVIEW_STORED_KEYS = new Set(['id', 'doctorId', 'author', 'rating', 'comment']);
 
 function storeFile() {
   return process.env.STORE_PATH || DEFAULT_STORE;
 }
 
-function assertStoreReadable() {
-  try {
-    fs.readFileSync(storeFile());
-  } catch (err) {
-    throw httpError(500, 'Не удалось прочитать файл хранилища');
+function acceptableId(value) {
+  const { MAX_ID } = getValidation();
+  return Number.isInteger(value) && value >= 1 && value <= MAX_ID;
+}
+
+function knownKeys(item, allowed) {
+  return Object.keys(item).every((key) => key === 'revision' || allowed.has(key));
+}
+
+function revisionStoredOk(item) {
+  if (!Object.prototype.hasOwnProperty.call(item, 'revision')) return true;
+  return Number.isInteger(item.revision) && item.revision >= 0 && item.revision <= 999999999;
+}
+
+function rememberRevision(item) {
+  if (!Object.prototype.hasOwnProperty.call(item, 'revision')) item.revision = 0;
+  return item;
+}
+
+function parseExpectedRevision(expected) {
+  if (typeof expected === 'number' && Number.isInteger(expected) && expected >= 0 && expected <= 999999999) {
+    return expected;
+  }
+  if (typeof expected === 'string' && /^(0|[1-9]\d{0,8})$/.test(expected.trim())) {
+    const value = Number(expected.trim());
+    if (value <= 999999999) return value;
+  }
+  return null;
+}
+
+function assertCurrentRevision(item, expected) {
+  const current = Number.isInteger(item.revision) ? item.revision : 0;
+  const given = parseExpectedRevision(expected);
+  if (given == null) {
+    throw httpError(400, 'Укажите номер версии записи revision целым числом от 0.');
+  }
+  if (given !== current) {
+    const err = httpError(409, 'Запись уже изменена другим пользователем. Обновите данные и сохраните снова.');
+    err.code = 'STALE_REVISION';
+    throw err;
+  }
+}
+
+function bumpRevision(item) {
+  const current = Number.isInteger(item.revision) ? item.revision : 0;
+  item.revision = current + 1;
+}
+
+function takeRevision(body) {
+  if (!isPlainObject(body) || !Object.prototype.hasOwnProperty.call(body, 'revision')) {
+    return { body, present: false, revision: undefined };
+  }
+  const copy = { ...body };
+  const revision = copy.revision;
+  delete copy.revision;
+  return { body: copy, present: true, revision };
+}
+
+function storedDoctorOk(item) {
+  if (!isPlainObject(item) || !knownKeys(item, DOCTOR_STORED_KEYS) || !acceptableId(item.id) || !revisionStoredOk(item)) return false;
+  if ('rating' in item && (typeof item.rating !== 'number' || !Number.isFinite(item.rating) || item.rating < 0 || item.rating > 5)) {
+    return false;
+  }
+  return validateDoctorInput({
+    fullName: item.fullName,
+    specialty: item.specialty,
+    experienceYears: item.experienceYears,
+    pricePerHour: item.pricePerHour,
+    about: item.about == null ? '' : item.about,
+  }).ok;
+}
+
+function storedConsultationOk(item, doctorIds) {
+  if (!isPlainObject(item) || !knownKeys(item, CONSULTATION_STORED_KEYS) || !acceptableId(item.id) || !revisionStoredOk(item)) return false;
+  if (!doctorIds.has(item.doctorId)) return false;
+  const fields = { ...item };
+  delete fields.id;
+  delete fields.revision;
+  return parseConsultationFields(fields, 'replace').ok;
+}
+
+function storedReviewOk(item, doctorIds) {
+  if (!isPlainObject(item) || !knownKeys(item, REVIEW_STORED_KEYS) || !acceptableId(item.id) || !revisionStoredOk(item)) return false;
+  if (!doctorIds.has(item.doctorId)) return false;
+  const fields = { ...item };
+  delete fields.id;
+  delete fields.revision;
+  return parseReviewFields(fields, { partial: false }).ok;
+}
+
+function takeValid(items, accept) {
+  const kept = [];
+  const seen = new Set();
+  let skipped = 0;
+  for (const item of items) {
+    const id = item && item.id;
+    if (!accept(item) || seen.has(id)) {
+      skipped += 1;
+      continue;
+    }
+    seen.add(id);
+    kept.push(rememberRevision(item));
+  }
+  return { kept, skipped };
+}
+
+function nextCounter(raw, key, items) {
+  const floor = items.reduce((acc, item) => Math.max(acc, item.id), 0) + 1;
+  const value = raw && Number.isInteger(raw[key]) ? raw[key] : 0;
+  return Math.max(floor, value);
+}
+
+function reportSkipped(doctorsSkipped, consultationsSkipped, reviewsSkipped) {
+  if (doctorsSkipped) {
+    writeError('[store] Карточки врачей с некорректными полями пропущены и на сайт не выводятся.');
+  }
+  if (consultationsSkipped) {
+    writeError('[store] Консультации с некорректной записью пропущены и на сайт не выводятся.');
+  }
+  if (reviewsSkipped) {
+    writeError('[store] Отзывы с некорректной записью пропущены и на сайт не выводятся.');
   }
 }
 
@@ -36,29 +164,68 @@ function persist() {
     fs.copyFileSync(tmp, file);
     try { fs.unlinkSync(tmp); } catch (e) { /* ignore */ }
   }
+  try {
+    const stat = fs.statSync(file);
+    snapshotStamp = `${stat.mtimeMs}:${stat.size}`;
+  } catch (err) {
+    snapshotStamp = null;
+  }
 }
 
-function loadFromDisk() {
+function ensureStore() {
   const file = storeFile();
+  let stat;
   try {
-    if (!fs.existsSync(file)) fs.copyFileSync(SEED_FILE, file);
-    const data = JSON.parse(fs.readFileSync(file, 'utf8'));
-    if (!Array.isArray(data.doctors) || !Array.isArray(data.consultations) || !Array.isArray(data.reviews)) {
-      throw new Error('неполный снимок');
-    }
-    doctors = data.doctors;
-    consultations = data.consultations;
-    reviews = data.reviews;
-    Object.assign(nextId, data.nextId || {});
+    if (!loadedOnce && !fs.existsSync(file)) fs.copyFileSync(SEED_FILE, file);
+    stat = fs.statSync(file);
   } catch (err) {
-    writeError(`[store] ${err.message}. Берём seed.`);
-    const seed = JSON.parse(fs.readFileSync(SEED_FILE, 'utf8'));
-    doctors = seed.doctors;
-    consultations = seed.consultations;
-    reviews = seed.reviews;
-    Object.assign(nextId, seed.nextId);
-    persist();
+    snapshotStamp = null;
+    writeError('[store] Не удалось прочитать файл хранилища.');
+    throw httpError(500, 'Не удалось прочитать файл хранилища');
   }
+
+  const stamp = `${stat.mtimeMs}:${stat.size}`;
+  if (stamp === snapshotStamp) return;
+
+  let raw;
+  try {
+    raw = fs.readFileSync(file, 'utf8');
+  } catch (err) {
+    snapshotStamp = null;
+    writeError('[store] Не удалось прочитать файл хранилища.');
+    throw httpError(500, 'Не удалось прочитать файл хранилища');
+  }
+
+  let data;
+  try {
+    data = JSON.parse(raw);
+  } catch (err) {
+    snapshotStamp = null;
+    writeError('[store] Файл хранилища повреждён: документ JSON разобрать нельзя.');
+    throw httpError(500, 'Некорректный файл хранилища');
+  }
+
+  if (!isPlainObject(data) || !Array.isArray(data.doctors) || !Array.isArray(data.consultations) || !Array.isArray(data.reviews)) {
+    snapshotStamp = null;
+    writeError('[store] Файл хранилища повреждён: нет списков врачей, консультаций и отзывов.');
+    throw httpError(500, 'Некорректный файл хранилища');
+  }
+
+  const pickedDoctors = takeValid(data.doctors, storedDoctorOk);
+  const doctorIds = new Set(pickedDoctors.kept.map((item) => item.id));
+  const pickedConsultations = takeValid(data.consultations, (item) => storedConsultationOk(item, doctorIds));
+  const pickedReviews = takeValid(data.reviews, (item) => storedReviewOk(item, doctorIds));
+  const rawNext = isPlainObject(data.nextId) ? data.nextId : {};
+
+  doctors = pickedDoctors.kept;
+  consultations = pickedConsultations.kept;
+  reviews = pickedReviews.kept;
+  nextId.doctors = nextCounter(rawNext, 'doctors', doctors);
+  nextId.consultations = nextCounter(rawNext, 'consultations', consultations);
+  nextId.reviews = nextCounter(rawNext, 'reviews', reviews);
+  snapshotStamp = stamp;
+  loadedOnce = true;
+  reportSkipped(pickedDoctors.skipped, pickedConsultations.skipped, pickedReviews.skipped);
 }
 
 function parseId(raw) {
@@ -109,19 +276,19 @@ function paginate(items, query, sortFields) {
 }
 
 function findDoctor(id) {
-  assertStoreReadable();
+  ensureStore();
   const parsed = parseId(id);
   if (parsed == null) return null;
   return doctors.find((doctor) => doctor.id === parsed) || null;
 }
 
 function listDoctors() {
-  assertStoreReadable();
+  ensureStore();
   return doctors;
 }
 
 function queryDoctors(query) {
-  assertStoreReadable();
+  ensureStore();
   let items = [...doctors];
   if (query.specialty) {
     const specialty = String(query.specialty).toLowerCase();
@@ -145,6 +312,7 @@ function doctorDuplicate(fields, exceptId) {
 }
 
 function insertDoctor(fields, options = {}) {
+  ensureStore();
   const limits = getValidation();
   if (doctors.length >= limits.MAX_DOCTORS) {
     throw httpError(400, `В каталоге уже ${limits.MAX_DOCTORS} врачей. Поднимите MAX_DOCTORS в config/validation.txt.`);
@@ -160,6 +328,7 @@ function insertDoctor(fields, options = {}) {
     pricePerHour: fields.pricePerHour,
     rating: fields.rating ?? 0,
     about: fields.about || '',
+    revision: 0,
   };
   nextId.doctors += 1;
   doctors.push(doctor);
@@ -167,8 +336,14 @@ function insertDoctor(fields, options = {}) {
   return doctor;
 }
 
-function replaceDoctor(id, fields) {
-  const doctor = findDoctor(id);
+function existingOr404(item, message) {
+  if (!item) throw httpError(404, message);
+  return item;
+}
+
+function replaceDoctor(id, fields, expectedRevision) {
+  const doctor = existingOr404(findDoctor(id), 'Врач не найден');
+  assertCurrentRevision(doctor, expectedRevision);
   if (doctorDuplicate(fields, doctor.id)) {
     throw httpError(409, 'Такой врач с этой специализацией уже есть в списке');
   }
@@ -178,22 +353,26 @@ function replaceDoctor(id, fields) {
   doctor.pricePerHour = fields.pricePerHour;
   doctor.about = fields.about || '';
   if (fields.rating != null) doctor.rating = fields.rating;
+  bumpRevision(doctor);
   persist();
   return doctor;
 }
 
-function patchDoctor(id, fields) {
-  const doctor = findDoctor(id);
+function patchDoctor(id, fields, expectedRevision) {
+  const doctor = existingOr404(findDoctor(id), 'Врач не найден');
+  assertCurrentRevision(doctor, expectedRevision);
   const next = { ...doctor, ...fields };
   if (doctorDuplicate(next, doctor.id)) {
     throw httpError(409, 'Такой врач с этой специализацией уже есть в списке');
   }
   Object.assign(doctor, fields);
+  bumpRevision(doctor);
   persist();
   return doctor;
 }
 
 function removeDoctor(id) {
+  ensureStore();
   const parsed = parseId(id);
   const index = doctors.findIndex((doctor) => doctor.id === parsed);
   if (index === -1) return 'missing';
@@ -209,6 +388,7 @@ function removeDoctor(id) {
 }
 
 function addDoctor(input) {
+  ensureStore();
   const checked = validateDoctorInput(input);
   if (!checked.ok) {
     return { errors: checked.errors, fieldErrors: checked.fieldErrors, form: checked.values };
@@ -221,19 +401,19 @@ function addDoctor(input) {
 }
 
 function findConsultation(id) {
-  assertStoreReadable();
+  ensureStore();
   const parsed = parseId(id);
   if (parsed == null) return null;
   return consultations.find((item) => item.id === parsed) || null;
 }
 
 function consultationsOf(doctorId) {
-  assertStoreReadable();
+  ensureStore();
   return consultations.filter((item) => item.doctorId === Number(doctorId));
 }
 
 function queryConsultations(query) {
-  assertStoreReadable();
+  ensureStore();
   let items = [...consultations];
   if (query.doctorId) {
     const id = parseId(String(query.doctorId));
@@ -282,32 +462,42 @@ function assertNoSlotConflict(fields, exceptId) {
 }
 
 function insertConsultation(fields) {
+  ensureStore();
+  if (!findDoctor(fields.doctorId)) {
+    throw httpError(400, 'Некорректные данные', ['doctorId: врач с таким идентификатором не найден']);
+  }
   const limits = getValidation();
   if (consultations.length >= limits.MAX_CONSULTATIONS) {
     throw httpError(400, `Уже ${limits.MAX_CONSULTATIONS} консультаций. Поднимите MAX_CONSULTATIONS в config/validation.txt.`);
   }
   assertNoSlotConflict({ status: 'scheduled', ...fields });
-  const item = { id: nextId.consultations, status: 'scheduled', ...fields };
+  const item = { id: nextId.consultations, status: 'scheduled', ...fields, revision: 0 };
   nextId.consultations += 1;
   consultations.push(item);
   persist();
   return item;
 }
 
-function replaceConsultation(id, fields) {
-  const item = findConsultation(id);
+function replaceConsultation(id, fields, expectedRevision) {
+  const item = existingOr404(findConsultation(id), 'Консультация не найдена');
+  assertCurrentRevision(item, expectedRevision);
+  if (fields.doctorId != null && !findDoctor(fields.doctorId)) {
+    throw httpError(400, 'Некорректные данные', ['doctorId: врач с таким идентификатором не найден']);
+  }
   const next = { ...item, ...fields, id: item.id };
   assertNoSlotConflict(next, item.id);
   Object.assign(item, fields, { id: item.id });
+  bumpRevision(item);
   persist();
   return item;
 }
 
-function patchConsultation(id, fields) {
-  return replaceConsultation(id, fields);
+function patchConsultation(id, fields, expectedRevision) {
+  return replaceConsultation(id, fields, expectedRevision);
 }
 
 function removeConsultation(id) {
+  ensureStore();
   const parsed = parseId(id);
   const index = consultations.findIndex((item) => item.id === parsed);
   if (index === -1) return 'missing';
@@ -317,22 +507,26 @@ function removeConsultation(id) {
 }
 
 function cancelConsultation(id) {
+  ensureStore();
   const item = findConsultation(id);
   if (!item) return null;
-  item.status = 'cancelled';
-  persist();
+  if (item.status !== 'cancelled') {
+    item.status = 'cancelled';
+    bumpRevision(item);
+    persist();
+  }
   return item;
 }
 
 function findReview(id) {
-  assertStoreReadable();
+  ensureStore();
   const parsed = parseId(id);
   if (parsed == null) return null;
   return reviews.find((item) => item.id === parsed) || null;
 }
 
 function reviewsOf(doctorId) {
-  assertStoreReadable();
+  ensureStore();
   return reviews.filter((item) => item.doctorId === Number(doctorId));
 }
 
@@ -351,7 +545,7 @@ function refreshRating(doctorId) {
 }
 
 function queryReviews(query) {
-  assertStoreReadable();
+  ensureStore();
   let items = [...reviews];
   if (query.doctorId) {
     const id = parseId(String(query.doctorId));
@@ -362,32 +556,42 @@ function queryReviews(query) {
 }
 
 function insertReview(fields) {
+  ensureStore();
+  if (!findDoctor(fields.doctorId)) {
+    throw httpError(400, 'Некорректные данные', ['doctorId: врач с таким идентификатором не найден']);
+  }
   const limits = getValidation();
   if (reviews.length >= limits.MAX_REVIEWS) {
     throw httpError(400, `Уже ${limits.MAX_REVIEWS} отзывов. Поднимите MAX_REVIEWS в config/validation.txt.`);
   }
-  const item = { id: nextId.reviews, ...fields };
+  const item = { id: nextId.reviews, ...fields, revision: 0 };
   nextId.reviews += 1;
   reviews.push(item);
   refreshRating(item.doctorId);
   return item;
 }
 
-function replaceReview(id, fields) {
-  const item = findReview(id);
+function replaceReview(id, fields, expectedRevision) {
+  const item = existingOr404(findReview(id), 'Отзыв не найден');
+  assertCurrentRevision(item, expectedRevision);
+  if (fields.doctorId != null && !findDoctor(fields.doctorId)) {
+    throw httpError(400, 'Некорректные данные', ['doctorId: врач с таким идентификатором не найден']);
+  }
   const previousDoctorId = item.doctorId;
   Object.assign(item, fields, { id: item.id });
+  bumpRevision(item);
   refreshRating(previousDoctorId);
   if (item.doctorId !== previousDoctorId) refreshRating(item.doctorId);
   persist();
   return item;
 }
 
-function patchReview(id, fields) {
-  return replaceReview(id, fields);
+function patchReview(id, fields, expectedRevision) {
+  return replaceReview(id, fields, expectedRevision);
 }
 
 function removeReview(id) {
+  ensureStore();
   const parsed = parseId(id);
   const index = reviews.findIndex((item) => item.id === parsed);
   if (index === -1) return 'missing';
@@ -397,10 +601,15 @@ function removeReview(id) {
   return 'deleted';
 }
 
-loadFromDisk();
-for (const doctor of doctors) refreshRating(doctor.id);
+try {
+  ensureStore();
+  for (const doctor of doctors) refreshRating(doctor.id);
+} catch (err) {
+  if (!err || err.status !== 500) throw err;
+}
 
 module.exports = {
+  takeRevision,
   parseId,
   listDoctors,
   findDoctor,

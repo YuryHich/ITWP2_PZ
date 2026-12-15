@@ -217,7 +217,7 @@ form { display: grid; gap: 14px; margin-top: 18px; }
 
 label { display: grid; gap: 6px; font-size: 0.92rem; color: var(--muted); }
 
-input, textarea {
+input, textarea, select {
   font: inherit;
   color: var(--ink);
   background: #fff;
@@ -250,6 +250,50 @@ input, textarea {
   color: var(--ink);
   border: 1px solid var(--line);
 }
+
+.btn-danger { background: var(--warm); color: #fff8f5; }
+.btn-small { padding: 6px 12px; font-size: 0.85rem; }
+.btn:disabled { opacity: 0.6; cursor: progress; }
+
+.split-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+
+.inline-form { display: block; margin: 0; flex: 0 0 auto; }
+.danger-zone { margin: 0 0 8px; }
+
+.related-item {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+.related-text {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+
+.subform {
+  margin: 18px 0 8px;
+  padding: 18px 20px;
+  background: #f7f3eb;
+  border-radius: 14px;
+  min-width: 0;
+  overflow: hidden;
+}
+.subform h3 {
+  margin: 0;
+  font-family: var(--serif);
+  font-size: 1.15rem;
+  overflow-wrap: anywhere;
+}
+.subform form { margin-top: 12px; }
+.subform .hint { margin: 0; }
+.sync-note { margin: 8px 0 0; color: #8a341f; }
+.sync-note[hidden] { display: none; }
+.related-block { margin: 8px 0 16px; }
+
+input[type="date"], input[type="time"] { width: 100%; }
 
 .errors {
   margin: 16px 0 0;
@@ -321,9 +365,11 @@ body.modal-open { overflow: hidden; }
 @media (max-width: 800px) {
   .site-header, .site-footer { flex-wrap: wrap; }
   .facts, .split { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .split-3 { grid-template-columns: minmax(0, 1fr); }
   h1 { font-size: 2rem; }
 }
 
 @media (max-width: 520px) {
   .facts, .split { grid-template-columns: minmax(0, 1fr); }
+  .related-item { flex-direction: column; }
 }

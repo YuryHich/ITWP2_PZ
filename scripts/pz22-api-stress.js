@@ -58,7 +58,9 @@ async function run() {
   const server = await new Promise((resolve) => {
     const s = app.listen(0, '127.0.0.1', () => resolve(s));
   });
-  const auth = 'mc_auth=1';
+  const admin = 'mc_auth=admin';
+  const guest = 'mc_auth=1';
+  const auth = admin;
   const doctor = {
     fullName: 'Тест Тестов',
     specialty: 'Терапевт',
@@ -89,6 +91,9 @@ async function run() {
 
     const unauth = await request(server, { method: 'POST', path: '/api/doctors', json: doctor });
     check('POST without cookie 401', unauth.status === 401 && unauth.json.error.status === 401);
+
+    const guestDoctor = await request(server, { method: 'POST', path: '/api/doctors', cookies: guest, json: doctor });
+    check('guest POST doctor 403', guestDoctor.status === 403 && guestDoctor.json.error.status === 403);
 
     const empty = await request(server, { method: 'POST', path: '/api/doctors', cookies: auth, json: {} });
     check('empty body 400', empty.status === 400);
@@ -125,6 +130,7 @@ async function run() {
 
     const created = await request(server, { method: 'POST', path: '/api/doctors', cookies: auth, json: doctor });
     check('create 201', created.status === 201 && created.json.data && created.json.data.id);
+    check('create revision 0', created.json && created.json.data && created.json.data.revision === 0);
     check('create location', String(created.location || '').includes(`/api/doctors/${created.json && created.json.data && created.json.data.id}`));
     const id = created.json && created.json.data && created.json.data.id;
 
@@ -132,9 +138,19 @@ async function run() {
     check('duplicate 409', dup.status === 409 && dup.json.error.status === 409);
 
     const patched = await request(server, {
-      method: 'PATCH', path: `/api/doctors/${id}`, cookies: auth, json: { pricePerHour: 41 },
+      method: 'PATCH', path: `/api/doctors/${id}`, cookies: auth,
+      json: { pricePerHour: 41, revision: created.json.data.revision },
     });
     check('patch 200', patched.status === 200 && patched.json.data.pricePerHour === 41);
+    check('patch revision 1', patched.json.data.revision === 1);
+
+    const stale = await request(server, {
+      method: 'PATCH', path: `/api/doctors/${id}`, cookies: auth,
+      json: { pricePerHour: 77, revision: 0 },
+    });
+    check('stale revision 409', stale.status === 409 && stale.json.error.code === 'STALE_REVISION');
+    const still = await request(server, { path: `/api/doctors/${id}` });
+    check('stale did not overwrite', still.json.data.pricePerHour === 41 && still.json.data.revision === 1);
 
     const emptyPatch = await request(server, {
       method: 'PATCH', path: `/api/doctors/${id}`, cookies: auth, json: {},
@@ -143,9 +159,10 @@ async function run() {
 
     const replaced = await request(server, {
       method: 'PUT', path: `/api/doctors/${id}`, cookies: auth,
-      json: { ...doctor, specialty: 'Хирург', pricePerHour: 42 },
+      json: { ...doctor, specialty: 'Хирург', pricePerHour: 42, revision: patched.json.data.revision },
     });
     check('put 200', replaced.status === 200 && replaced.json.data.specialty === 'Хирург');
+    check('put revision 2', replaced.json.data.revision === 2);
 
     const broken = await request(server, {
       method: 'POST', path: '/api/doctors', cookies: auth,
@@ -183,29 +200,34 @@ async function run() {
       format: 'video',
       price: 50,
     };
-    const firstSlot = await request(server, { method: 'POST', path: '/api/consultations', cookies: auth, json: slot });
+    const firstSlot = await request(server, { method: 'POST', path: '/api/consultations', cookies: guest, json: slot });
     check('slot 201', firstSlot.status === 201, firstSlot.raw.slice(0, 180));
     const slotId = firstSlot.json && firstSlot.json.data && firstSlot.json.data.id;
 
     const clash = await request(server, {
-      method: 'POST', path: '/api/consultations', cookies: auth,
+      method: 'POST', path: '/api/consultations', cookies: guest,
       json: { ...slot, patientName: 'Другой Пациентов', startTime: '10:30', endTime: '11:30' },
     });
     check('overlap 409', clash.status === 409);
 
     const inverted = await request(server, {
-      method: 'POST', path: '/api/consultations', cookies: auth,
+      method: 'POST', path: '/api/consultations', cookies: guest,
       json: { ...slot, date: '2026-11-02', startTime: '12:00', endTime: '11:00' },
     });
     check('end before start 400', inverted.status === 400);
 
     const noDoctor = await request(server, {
-      method: 'POST', path: '/api/consultations', cookies: auth,
+      method: 'POST', path: '/api/consultations', cookies: guest,
       json: { ...slot, doctorId: 999999, date: '2026-11-03' },
     });
     check('unknown doctorId 400', noDoctor.status === 400);
 
     if (slotId) {
+      const guestCancel = await request(server, {
+        method: 'POST', path: `/api/consultations/${slotId}/cancel`, cookies: guest,
+      });
+      check('guest cancel 403', guestCancel.status === 403);
+
       const cancelled = await request(server, {
         method: 'POST', path: `/api/consultations/${slotId}/cancel`, cookies: auth,
       });
@@ -213,7 +235,7 @@ async function run() {
 
       const patchedSlot = await request(server, {
         method: 'PATCH', path: `/api/consultations/${slotId}`, cookies: auth,
-        json: { price: 51 },
+        json: { price: 51, revision: cancelled.json.data.revision },
       });
       check('patch consultation 200', patchedSlot.status === 200 && patchedSlot.json.data.price === 51);
     }
@@ -222,22 +244,30 @@ async function run() {
     check('delete busy 409', busyDel.status === 409);
 
     const reviewBadRating = await request(server, {
-      method: 'POST', path: '/api/reviews', cookies: auth,
+      method: 'POST', path: '/api/reviews', cookies: guest,
       json: { doctorId: 4, author: 'Гость Тестов', rating: 9, comment: 'Слишком высокая оценка' },
     });
     check('review rating 400', reviewBadRating.status === 400);
 
     const reviewMissingDoctor = await request(server, {
-      method: 'POST', path: '/api/reviews', cookies: auth,
+      method: 'POST', path: '/api/reviews', cookies: guest,
       json: { doctorId: 999999, author: 'Гость Тестов', rating: 5, comment: 'Нет такого врача в каталоге' },
     });
     check('review missing doctor 400', reviewMissingDoctor.status === 400);
 
     const reviewOk = await request(server, {
-      method: 'POST', path: '/api/reviews', cookies: auth,
+      method: 'POST', path: '/api/reviews', cookies: guest,
       json: { doctorId: 4, author: 'Гость Тестов', rating: 5, comment: 'Понятно объяснил, когда нужен очный осмотр.' },
     });
     check('review 201', reviewOk.status === 201 && reviewOk.json.data && reviewOk.json.data.id);
+    const guestReviewPut = await request(server, {
+      method: 'PUT', path: `/api/reviews/${reviewOk.json.data.id}`, cookies: guest,
+      json: {
+        doctorId: 4, author: 'Гость Тестов', rating: 5, comment: 'Чужую правку гость не сохраняет.',
+        revision: reviewOk.json.data.revision,
+      },
+    });
+    check('guest PUT review 403', guestReviewPut.status === 403);
     const doctorAfterReview = await request(server, { path: '/api/doctors/4' });
     check('rating recalculated', doctorAfterReview.status === 200 && Number(doctorAfterReview.json.data.rating) > 0);
 
@@ -259,12 +289,18 @@ async function run() {
 
     const afterCrash = await request(server, { path: '/api/doctors' });
     check('server alive after error', afterCrash.status === 200);
+    const afterSlots = await request(server, { path: '/api/consultations' });
+    check('consultations survive reload', afterSlots.status === 200 && afterSlots.json.meta.total >= 1);
+    const afterReviews = await request(server, { path: '/api/reviews' });
+    check('reviews survive reload', afterReviews.status === 200 && afterReviews.json.meta.total >= 1);
 
     const goneRoute = await request(server, { path: '/cause-error', headers: { Accept: 'application/json' } });
     check('old cause-error is 404', goneRoute.status === 404);
 
     const guestAdd = await request(server, { path: '/add', headers: { Accept: 'text/html' } });
-    check('guest GET /add redirect', guestAdd.status === 302 || guestAdd.status === 401);
+    check('anonymous GET /add redirect', guestAdd.status === 302 || guestAdd.status === 401);
+    const patientAdd = await request(server, { path: '/add', headers: { Accept: 'text/html' }, cookies: guest });
+    check('guest GET /add 403', patientAdd.status === 403);
 
     const htmlItem = await request(server, { path: '/item/abc', headers: { Accept: 'text/html' } });
     check('html bad id 400', htmlItem.status === 400);

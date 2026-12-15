@@ -50,6 +50,13 @@ app.use((req, res, next) => {
   if (req.method === 'OPTIONS') return res.sendStatus(204);
   next();
 });
+app.locals.yearsWord = (count) => {
+  const last = Math.abs(count) % 100;
+  if (last >= 11 && last <= 14) return 'лет';
+  if (last % 10 === 1) return 'год';
+  if (last % 10 >= 2 && last % 10 <= 4) return 'года';
+  return 'лет';
+};
 app.use((req, res, next) => {
   res.locals.limits = getValidation();
   next();
