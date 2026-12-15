@@ -19,6 +19,8 @@ module.exports = (sequelize, DataTypes) => {
       format: { type: DataTypes.STRING, allowNull: false },
       status: { type: DataTypes.STRING, allowNull: false, defaultValue: 'scheduled' },
       price: { type: DataTypes.DECIMAL(10, 2), allowNull: false, defaultValue: 0 },
+      revision: { type: DataTypes.INTEGER, allowNull: false, defaultValue: 0 },
+      userId: { type: DataTypes.INTEGER, allowNull: true },
     },
     { sequelize, modelName: 'Consultation' },
   );

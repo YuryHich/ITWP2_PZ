@@ -1,23 +1,16 @@
-import { useEffect, useState } from 'react';
 import { Outlet, useLocation } from 'react-router-dom';
 import Header from './Header';
-import { getUser } from '../auth';
+import { displayName, useAuthUser } from '../auth';
 import { usePreferences } from '../context/PreferencesContext';
 
 export default function Layout() {
   const location = useLocation();
   const { t } = usePreferences();
-  const [user, setUser] = useState(getUser);
-
-  useEffect(() => {
-    const sync = () => setUser(getUser());
-    window.addEventListener('mc-auth', sync);
-    return () => window.removeEventListener('mc-auth', sync);
-  }, []);
+  const user = useAuthUser();
 
   return (
     <div className="app">
-      <Header userName={user?.name || t.guest} />
+      <Header userName={displayName(user, t)} />
       <p className="crumb">{location.pathname}</p>
       <main>
         <Outlet />

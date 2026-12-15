@@ -15,6 +15,7 @@ module.exports = (sequelize, DataTypes) => {
       author: { type: DataTypes.STRING, allowNull: false },
       rating: { type: DataTypes.INTEGER, allowNull: false },
       comment: { type: DataTypes.TEXT, allowNull: false },
+      revision: { type: DataTypes.INTEGER, allowNull: false, defaultValue: 0 },
     },
     { sequelize, modelName: 'Review' },
   );

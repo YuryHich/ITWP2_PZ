@@ -2,6 +2,7 @@ import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { BrowserRouter } from 'react-router-dom';
 import App from './App';
+import { AuthGate } from './auth';
 import { PreferencesProvider } from './context/PreferencesContext';
 import { AppointmentsProvider } from './context/AppointmentsContext';
 import { ErrorModalProvider } from './components/ErrorModal';
@@ -13,7 +14,9 @@ createRoot(document.getElementById('root')).render(
       <ErrorModalProvider>
         <AppointmentsProvider>
           <BrowserRouter>
-            <App />
+            <AuthGate>
+              <App />
+            </AuthGate>
           </BrowserRouter>
         </AppointmentsProvider>
       </ErrorModalProvider>

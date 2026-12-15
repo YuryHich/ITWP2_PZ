@@ -1,6 +1,7 @@
 const express = require('express');
 const store = require('../data/store');
-const { requireAuth, login, logout } = require('../middleware/auth');
+const users = require('../data/users');
+const { requireAdmin, login, logout } = require('../middleware/auth');
 const trimBody = require('../middleware/trimBody');
 const { neverCrash, httpError } = require('../lib/httpError');
 
@@ -27,11 +28,11 @@ router.get('/item/:id', neverCrash(async (req, res, next) => {
   });
 }));
 
-router.get('/add', requireAuth, neverCrash((req, res) => {
+router.get('/add', requireAdmin, neverCrash((req, res) => {
   res.render('add', { title: 'Новая карточка', form: {}, errors: [] });
 }));
 
-router.post('/add', requireAuth, trimBody, neverCrash(async (req, res) => {
+router.post('/add', requireAdmin, trimBody, neverCrash(async (req, res) => {
   const { doctor, errors } = await store.addDoctor(req.body);
   if (errors.length) {
     return res.status(400).render('add', {
@@ -46,10 +47,16 @@ router.post('/add', requireAuth, trimBody, neverCrash(async (req, res) => {
 router.get('/login', neverCrash((req, res) => {
   const notices = [];
   if (req.query && req.query.reason === 'auth') {
-    notices.push({ type: 'error', status: 401, text: 'Чтобы добавить карточку врача, сначала войдите.' });
+    notices.push({ type: 'error', status: 401, text: 'Чтобы открыть эту страницу, сначала войдите.' });
+  }
+  if (req.query && req.query.reason === 'admin') {
+    notices.push({ type: 'error', status: 401, text: 'Добавлять карточку врача может только администратор. Войдите как администратор.' });
+  }
+  if (req.query && req.query.reason === 'credentials') {
+    notices.push({ type: 'error', status: 401, text: 'Почта или пароль не подходят.' });
   }
   res.locals.notices = notices;
-  res.render('login', { title: 'Вход' });
+  res.render('login', { title: 'Вход', demos: users.DEMO_ACCOUNTS });
 }));
 
 router.post('/login', neverCrash(login));

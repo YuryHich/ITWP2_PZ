@@ -11,12 +11,14 @@
     <a class="logo" href="/">MedConnect</a>
     <nav class="nav">
       <a class="<%= path === '/' ? 'active' : '' %>" href="/">Врачи</a>
-      <a class="<%= path === '/add' ? 'active' : '' %>" href="/add">Новая карточка</a>
+      <% if (user.role === 'admin') { %>
+        <a class="<%= path === '/add' ? 'active' : '' %>" href="/add">Новая карточка</a>
+      <% } %>
       <a href="/api-docs">API</a>
     </nav>
     <div class="userbox">
       <% if (user.role === 'guest') { %>
-        <span class="who">Гость</span>
+        <span class="who">Не авторизован</span>
         <a class="btn" href="/login">Войти</a>
       <% } else { %>
         <span class="who"><%= user.name %></span>

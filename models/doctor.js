@@ -7,7 +7,6 @@ module.exports = (sequelize, DataTypes) => {
     static associate(models) {
       Doctor.hasMany(models.Consultation, { foreignKey: 'doctorId', as: 'consultations' });
       Doctor.hasMany(models.Review, { foreignKey: 'doctorId', as: 'reviews' });
-      Doctor.hasMany(models.Appointment, { foreignKey: 'doctorId', as: 'appointments' });
     }
   }
 
@@ -19,6 +18,7 @@ module.exports = (sequelize, DataTypes) => {
       pricePerHour: { type: DataTypes.DECIMAL(10, 2), allowNull: false, defaultValue: 0 },
       rating: { type: DataTypes.DECIMAL(3, 2), allowNull: false, defaultValue: 0 },
       about: { type: DataTypes.TEXT, allowNull: false, defaultValue: '' },
+      revision: { type: DataTypes.INTEGER, allowNull: false, defaultValue: 0 },
     },
     { sequelize, modelName: 'Doctor' },
   );

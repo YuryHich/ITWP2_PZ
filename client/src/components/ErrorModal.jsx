@@ -7,9 +7,9 @@ export function ErrorModalProvider({ children }) {
   const { t } = usePreferences();
   const [state, setState] = useState(null);
   const showError = useCallback((title, messages, code) => {
-    const list = Array.isArray(messages) ? messages : [String(messages || 'Ошибка')];
-    setState({ title: title || 'Ошибка', messages: list.filter(Boolean), code: code || 'Ошибка' });
-  }, []);
+    const list = Array.isArray(messages) ? messages : [String(messages || t.errorWord)];
+    setState({ title: title || t.errorWord, messages: list.filter(Boolean), code: code || t.errorWord });
+  }, [t]);
   const hideError = useCallback(() => setState(null), []);
   const value = useMemo(() => ({ showError, hideError }), [showError, hideError]);
   return (

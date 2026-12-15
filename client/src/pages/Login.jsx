@@ -1,61 +1,118 @@
-import { useEffect, useState } from 'react';
-import { useLocation, useNavigate } from 'react-router-dom';
-import { getUser, login } from '../auth';
-import { getLimits } from '../api';
+import { useState } from 'react';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { loginPatient } from '../auth';
 import { useErrorModal } from '../components/ErrorModal';
 import { usePreferences } from '../context/PreferencesContext';
+import { codeLabel, explainError } from '../formChecks';
+
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+const DEMOS = [
+  { email: 'patient@medconnect.by', password: 'Patient123!', labelKey: 'demoPatient' },
+  { email: 'doctor@medconnect.by', password: 'Doctor123!', labelKey: 'demoDoctor' },
+  { email: 'admin@medconnect.by', password: 'Admin123!', labelKey: 'demoAdmin' },
+];
+
+function emailIssue(value, t) {
+  const text = String(value || '').trim();
+  if (!text) return t.needEmail;
+  if (text.length > 120) return t.emailMax.replace('{max}', '120');
+  if (!EMAIL_RE.test(text)) return t.emailShape;
+  return '';
+}
+
+function passwordIssue(value, t) {
+  if (!value) return t.needPassword;
+  if (value.length < 8 || value.length > 80 || !/[A-Za-zА-Яа-яЁё]/.test(value) || !/\d/.test(value)) return t.passwordRule;
+  return '';
+}
 
 export default function Login() {
   const navigate = useNavigate();
   const location = useLocation();
-  const existing = getUser();
-  const [name, setName] = useState(existing?.name || 'Анна Соколова');
-  const [maxName, setMaxName] = useState(120);
-  const { showError } = useErrorModal();
   const { t } = usePreferences();
+  const { showError } = useErrorModal();
+  const [email, setEmail] = useState(location.state?.email || '');
+  const [password, setPassword] = useState('');
+  const [busy, setBusy] = useState(false);
 
-  useEffect(() => {
-    getLimits().then((limits) => {
-      if (limits?.MAX_FULL_NAME) setMaxName(limits.MAX_FULL_NAME);
-    });
-  }, []);
+  function goNext() {
+    navigate(location.state?.from || '/dashboard', { replace: true });
+  }
+
+  function fail(err) {
+    const text = err.status === 401 ? t.badLogin : explainError(t, err);
+    showError(t.notSaved, [text], codeLabel(t, err.status));
+  }
 
   function onSubmit(event) {
     event.preventDefault();
-    const value = String(name || '').trim();
-    const errors = [];
-    if (!value) errors.push('Укажите, как к вам обращаться');
-    if (value.length > maxName) errors.push(`Имя не длиннее ${maxName} символов`);
-    if (/[<>]/.test(value) || /https?:\/\//i.test(value)) errors.push('Имя содержит недопустимые символы');
-    if (errors.length) {
-      showError('Вход не выполнен', errors, 'Код 400');
+    const problems = [emailIssue(email, t), passwordIssue(password, t)].filter(Boolean);
+    if (problems.length) {
+      showError(t.notSaved, problems, codeLabel(t, 400));
       return;
     }
-    login(value)
-      .then(() => {
-        const destination = location.state?.from || '/dashboard';
-        navigate(destination, { replace: true });
-      })
-      .catch((err) => {
-        showError('Вход не выполнен', [err.message || 'Сервер не ответил'], `Код ${err.status || 500}`);
-      });
+    setBusy(true);
+    loginPatient(email, password)
+      .then(goNext)
+      .catch(fail)
+      .finally(() => setBusy(false));
+  }
+
+  function signIn(nextEmail, nextPassword) {
+    setEmail(nextEmail);
+    setPassword(nextPassword);
+    setBusy(true);
+    loginPatient(nextEmail, nextPassword)
+      .then(goNext)
+      .catch(fail)
+      .finally(() => setBusy(false));
   }
 
   return (
     <section className="card form-card">
       <p className="eyebrow">{t.loginEyebrow}</p>
       <h1>{t.login}</h1>
-      {location.state?.from && (
-        <p className="errors">{t.loginNeedAuth}</p>
-      )}
+      {location.state?.from && <p className="errors">{t.loginNeedAuth}</p>}
       <p className="lead">{t.loginLead}</p>
-      <form onSubmit={onSubmit}>
+      <form onSubmit={onSubmit} noValidate>
         <label>
-          {t.loginName}
-          <input value={name} onChange={(event) => setName(event.target.value)} required maxLength={maxName} />
+          {t.loginEmail}
+          <input
+            type="email"
+            value={email}
+            maxLength={120}
+            autoComplete="email"
+            onChange={(event) => setEmail(event.target.value.slice(0, 120))}
+          />
         </label>
-        <button className="btn" type="submit">{t.loginSubmit}</button>
+        <label>
+          {t.loginPassword}
+          <input
+            type="password"
+            value={password}
+            maxLength={80}
+            autoComplete="current-password"
+            onChange={(event) => setPassword(event.target.value.slice(0, 80))}
+          />
+        </label>
+        <button className="btn" type="submit" disabled={busy}>{t.loginSubmit}</button>
       </form>
+      <p className="eyebrow">{t.demoTitle}</p>
+      <p className="actions">
+        {DEMOS.map((demo) => (
+          <button
+            className="btn btn-ghost"
+            type="button"
+            key={demo.email}
+            disabled={busy}
+            onClick={() => signIn(demo.email, demo.password)}
+          >
+            {t[demo.labelKey]} · {demo.email} · {demo.password}
+          </button>
+        ))}
+      </p>
+      <p><Link to="/register">{t.loginRegister}</Link></p>
     </section>
   );
 }

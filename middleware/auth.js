@@ -1,8 +1,13 @@
 const { getValidation } = require('../config/loadValidation');
 const { httpError } = require('../lib/httpError');
+const users = require('../data/users');
 
-const AUTH_COOKIE = 'mc_auth=1; Path=/; HttpOnly; SameSite=Lax';
+const GUEST = Object.freeze({ name: 'Не авторизован', role: 'guest' });
 const CLEAR_COOKIE = 'mc_auth=; Path=/; HttpOnly; Max-Age=0; SameSite=Lax';
+
+function authCookie(key) {
+  return `mc_auth=${key}; Path=/; HttpOnly; SameSite=Lax`;
+}
 
 function safeDecode(value) {
   try { return decodeURIComponent(value); } catch (err) { return null; }
@@ -26,55 +31,104 @@ function readCookie(req, name) {
   return null;
 }
 
-function attachUser(req, res, next) {
-  const byQuery = req.query && req.query.auth === '1';
-  const byCookie = readCookie(req, 'mc_auth') === '1';
-  if (byQuery) res.setHeader('Set-Cookie', AUTH_COOKIE);
-  req.user = byQuery || byCookie
-    ? { name: 'Анна Соколова', role: 'patient' }
-    : { name: 'Гость', role: 'guest' };
+async function userFromCookie(value) {
+  if (typeof value === 'string' && value.startsWith('s.')) {
+    const user = await users.findBySession(value.slice(2));
+    if (user) return { name: user.email, email: user.email, role: user.role, id: user.id };
+  }
+  return null;
+}
+
+async function attachUser(req, res, next) {
+  req.user = (await userFromCookie(readCookie(req, 'mc_auth'))) || { ...GUEST };
   res.locals.user = req.user;
   res.locals.path = req.path;
   res.locals.notices = [];
   next();
 }
 
+function isLoggedIn(req) {
+  return Boolean(req.user && req.user.role !== 'guest');
+}
+
 function requireAuth(req, res, next) {
-  if (req.user && req.user.role !== 'guest') return next();
+  if (isLoggedIn(req)) return next();
   if (req.method !== 'GET' && req.method !== 'HEAD') {
-    return next(httpError(401, 'Добавлять карточки может только вошедший пользователь.'));
+    return next(httpError(401, 'Это действие доступно только вошедшему пользователю.'));
   }
   return res.redirect('/login?reason=auth');
 }
 
+function requireLogin(message) {
+  return function loginGate(req, res, next) {
+    if (isLoggedIn(req)) return next();
+    return next(httpError(401, message));
+  };
+}
+
+function requireAdmin(req, res, next) {
+  if (req.user && req.user.role === 'admin') return next();
+  if (!isLoggedIn(req)) {
+    if (req.method === 'GET' || req.method === 'HEAD') return res.redirect('/login?reason=admin');
+    return next(httpError(401, 'Это действие доступно только администратору. Войдите как администратор и повторите действие.'));
+  }
+  return next(httpError(403, 'Добавлять, изменять и удалять карточки врачей, консультации и отзывы может только администратор.'));
+}
+
 function requireApiAuth(req, res, next) {
-  if (req.user && req.user.role !== 'guest') return next();
-  return next(httpError(401, 'Нужна авторизация. Войдите через POST /login или cookie mc_auth=1 / ?auth=1.'));
+  if (isLoggedIn(req)) return next();
+  return next(httpError(401, 'Нужна авторизация. Войдите почтой и паролем.'));
 }
 
-function login(req, res) {
-  res.setHeader('Set-Cookie', AUTH_COOKIE);
-  res.redirect('/');
+async function login(req, res) {
+  try {
+    const user = await users.login(req.body && req.body.email, req.body && req.body.password);
+    const previous = readCookie(req, 'mc_auth');
+    if (previous && previous.startsWith('s.') && previous.slice(2) !== user.sessionToken) {
+      await users.clearSession(previous.slice(2));
+    }
+    res.setHeader('Set-Cookie', authCookie(`s.${user.sessionToken}`));
+    return res.redirect('/');
+  } catch (err) {
+    return res.redirect('/login?reason=credentials');
+  }
 }
 
-function logout(req, res) {
+async function logout(req, res) {
+  const cookie = readCookie(req, 'mc_auth');
+  if (cookie && cookie.startsWith('s.')) await users.clearSession(cookie.slice(2));
   res.setHeader('Set-Cookie', CLEAR_COOKIE);
   res.redirect('/');
 }
 
-function openApiSession(req, res) {
-  res.setHeader('Set-Cookie', AUTH_COOKIE);
-  res.json({ data: { ok: true } });
+function openApiSession(req, res, next) {
+  if (!isLoggedIn(req)) {
+    return next(httpError(401, 'Нужна авторизация. Войдите как врач, администратор или пациент.'));
+  }
+  res.json({
+    data: {
+      id: req.user.id,
+      name: req.user.name,
+      role: req.user.role,
+      email: req.user.email || null,
+    },
+  });
 }
 
-function closeApiSession(req, res) {
+async function closeApiSession(req, res) {
+  const cookie = readCookie(req, 'mc_auth');
+  if (cookie && cookie.startsWith('s.')) await users.clearSession(cookie.slice(2));
   res.setHeader('Set-Cookie', CLEAR_COOKIE);
   res.status(204).end();
 }
 
 module.exports = {
+  authCookie,
+  readCookie,
   attachUser,
   requireAuth,
+  requireLogin,
+  requireAdmin,
   requireApiAuth,
   login,
   logout,

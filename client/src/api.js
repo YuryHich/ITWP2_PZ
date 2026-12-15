@@ -10,6 +10,7 @@ export async function getJson(url) {
     const message = body.error?.message || 'Ошибка запроса';
     const error = new Error(Array.isArray(details) && details.length ? `${message}: ${details.join('; ')}` : message);
     error.status = response.status;
+    error.code = body.error?.code;
     error.details = details;
     throw error;
   }
@@ -29,18 +30,11 @@ export async function sendJson(url, method, payload) {
     const message = body.error?.message || 'Ошибка запроса';
     const error = new Error(Array.isArray(details) && details.length ? `${message}: ${details.join('; ')}` : message);
     error.status = response.status;
+    error.code = body.error?.code;
     error.details = details;
     throw error;
   }
   return body;
-}
-
-export async function openSession() {
-  await request('/api/session');
-}
-
-export async function closeSession() {
-  await request('/api/session', { method: 'DELETE' });
 }
 
 export async function getLimits() {

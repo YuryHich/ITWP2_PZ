@@ -12,7 +12,7 @@ const pages = require('./routes/pages');
 const doctorsApi = require('./routes/api/doctors');
 const consultationsApi = require('./routes/api/consultations');
 const reviewsApi = require('./routes/api/reviews');
-const appointmentsApi = require('./routes/api/appointments');
+const authApi = require('./routes/api/auth');
 const store = require('./data/store');
 const swaggerUi = require('swagger-ui-express');
 const openapi = require('./docs/openapi');
@@ -70,7 +70,7 @@ app.get('/api', (req, res) => {
       doctors: '/api/doctors',
       consultations: '/api/consultations',
       reviews: '/api/reviews',
-      appointments: '/api/appointments',
+      auth: '/api/auth',
       docs: '/api-docs',
     },
   });
@@ -81,10 +81,10 @@ app.use('/api', (req, res, next) => {
   if (['POST', 'PUT', 'PATCH', 'DELETE'].includes(req.method)) return writeLimit(req, res, next);
   next();
 });
+app.use('/api/auth', authApi);
 app.use('/api/doctors', doctorsApi);
 app.use('/api/consultations', consultationsApi);
 app.use('/api/reviews', reviewsApi);
-app.use('/api/appointments', appointmentsApi);
 app.use('/api-docs', swaggerUi.serve, swaggerUi.setup(openapi, { customSiteTitle: 'MedConnect API' }));
 app.use(pages);
 
@@ -93,6 +93,7 @@ app.use(errorHandler);
 
 if (require.main === module) {
   store.initDatabase()
+    .then(() => require('./data/users').ensureDemoUsers())
     .then(() => {
       app.listen(PORT, () => {
         writeLog(`MedConnect слушает http://localhost:${PORT}`);

@@ -25,7 +25,7 @@ const DEFAULTS = Object.freeze({
   QUERY_Q_MAX: 80,
   MIN_HOURS: 1,
   MAX_HOURS: 8,
-  MAX_APPOINTMENTS: 20,
+  MAX_APPOINTMENTS: 3,
   BODY_LIMIT_KB: 32,
   PARAMETER_LIMIT: 32,
   FIELD_SLICE_MAX: 20000,
@@ -35,6 +35,7 @@ const DEFAULTS = Object.freeze({
   LOG_URL_MAX: 300,
   SHORT_URL_MAX: 180,
   MAX_ID: 999999999,
+  BOOKING_DAYS_AHEAD: 365,
 });
 
 function parseFile(raw) {
@@ -61,7 +62,7 @@ function getValidation() {
   try {
     return parseFile(fs.readFileSync(FILE, 'utf8'));
   } catch (err) {
-    writeError(`[config] не удалось прочитать validation.txt: ${err.message}`);
+    writeError('[config] не удалось прочитать validation.txt.');
     return { ...DEFAULTS };
   }
 }

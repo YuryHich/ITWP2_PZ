@@ -30,7 +30,7 @@ function normalizeStatus(err) {
 }
 
 function fillLocals(req, res) {
-  res.locals.user = res.locals.user || { name: 'Гость', role: 'guest' };
+  res.locals.user = res.locals.user || { name: 'Не авторизован', role: 'guest' };
   res.locals.path = res.locals.path || '';
   res.locals.notices = res.locals.notices || [];
   res.locals.limits = res.locals.limits || getValidation();
@@ -49,12 +49,12 @@ function notFound(req, res) {
 
 function errorHandler(err, req, res, next) {
   const status = normalizeStatus(err);
-  if (status >= 500) writeError(`[${new Date().toISOString()}] ${err && (err.stack || err.message)}`);
-  else writeError(`[${new Date().toISOString()}] ${status} ${err && err.message}`);
+  const message = publicMessage(err, status);
+  if (status >= 500) writeError(`[${new Date().toISOString()}] 500 Внутренняя ошибка сервера`);
+  else writeError(`[${new Date().toISOString()}] ${status} ${message}`);
   if (res.headersSent) return next(err);
 
   fillLocals(req, res);
-  const message = publicMessage(err, status);
   const code = (err && err.code) || require('../lib/httpError').HttpError.codeFromStatus(status);
 
   if (isApi(req) || String(req.headers.accept || '').includes('application/json')) {

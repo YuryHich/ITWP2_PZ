@@ -1,5 +1,5 @@
 const { Op } = require('sequelize');
-const { sequelize, Doctor, Consultation, Review, Appointment } = require('../models');
+const { sequelize, Doctor, Consultation, Review } = require('../models');
 const { getValidation } = require('../config/loadValidation');
 const { httpError } = require('../lib/httpError');
 
@@ -21,6 +21,7 @@ function plainDoctor(row) {
   delete item.updatedAt;
   item.pricePerHour = Number(item.pricePerHour);
   item.rating = Number(item.rating);
+  item.revision = Number(item.revision) || 0;
   return item;
 }
 
@@ -30,6 +31,12 @@ function plainConsultation(row) {
   delete item.createdAt;
   delete item.updatedAt;
   item.price = Number(item.price);
+  item.revision = Number(item.revision) || 0;
+  if (item.doctor) {
+    item.doctorName = item.doctor.fullName;
+    item.specialty = item.doctor.specialty;
+    delete item.doctor;
+  }
   return item;
 }
 
@@ -38,7 +45,85 @@ function plainReview(row) {
   const item = row.get ? row.get({ plain: true }) : { ...row };
   delete item.createdAt;
   delete item.updatedAt;
+  item.revision = Number(item.revision) || 0;
   return item;
+}
+
+function parseExpectedRevision(expected) {
+  if (typeof expected === 'number' && Number.isInteger(expected) && expected >= 0 && expected <= 999999999) {
+    return expected;
+  }
+  if (typeof expected === 'string' && /^(0|[1-9]\d{0,8})$/.test(expected.trim())) {
+    const value = Number(expected.trim());
+    if (value <= 999999999) return value;
+  }
+  return null;
+}
+
+function assertCurrentRevision(item, expected) {
+  const current = Number.isInteger(Number(item.revision)) ? Number(item.revision) : 0;
+  const given = parseExpectedRevision(expected);
+  if (given == null) {
+    throw httpError(400, 'Укажите номер версии записи revision целым числом от 0.');
+  }
+  if (given !== current) {
+    const err = httpError(409, 'Запись уже изменена другим пользователем. Обновите данные и сохраните снова.');
+    err.code = 'STALE_REVISION';
+    throw err;
+  }
+}
+
+function nextRevision(item) {
+  const current = Number.isInteger(Number(item.revision)) ? Number(item.revision) : 0;
+  return current + 1;
+}
+
+function takeRevision(body) {
+  if (!body || typeof body !== 'object' || Array.isArray(body) || !Object.prototype.hasOwnProperty.call(body, 'revision')) {
+    return { body, present: false, revision: undefined };
+  }
+  const copy = { ...body };
+  const revision = copy.revision;
+  delete copy.revision;
+  return { body: copy, present: true, revision };
+}
+
+function toMinutes(value) {
+  const match = /^(\d{2}):(\d{2})$/.exec(value || '');
+  if (!match) return null;
+  const hours = Number(match[1]);
+  const minutes = Number(match[2]);
+  if (hours > 23 || minutes > 59) return null;
+  return hours * 60 + minutes;
+}
+
+function intervalsOverlap(left, right) {
+  const leftStart = toMinutes(left.startTime);
+  const leftEnd = toMinutes(left.endTime);
+  const rightStart = toMinutes(right.startTime);
+  const rightEnd = toMinutes(right.endTime);
+  if (leftStart == null || leftEnd == null || rightStart == null || rightEnd == null) return false;
+  return leftStart < rightEnd && rightStart < leftEnd;
+}
+
+async function assertNoSlotConflict(fields, exceptId) {
+  if (fields.status === 'cancelled') return;
+  const where = {
+    doctorId: fields.doctorId,
+    date: fields.date,
+    status: { [Op.ne]: 'cancelled' },
+  };
+  if (exceptId) where.id = { [Op.ne]: exceptId };
+  const rows = await Consultation.findAll({ where });
+  const clash = rows.find((row) => intervalsOverlap(row, fields));
+  if (!clash) return;
+  const err = httpError(
+    409,
+    'У этого врача уже есть консультация на эту дату в указанный интервал',
+    [`занято консультацией ${clash.id}: ${clash.date} ${clash.startTime}–${clash.endTime}`],
+  );
+  err.code = 'SLOT_CONFLICT';
+  throw err;
 }
 
 function parseListQuery(query, sortFields) {
@@ -117,26 +202,31 @@ async function insertDoctor(fields) {
     pricePerHour: fields.pricePerHour,
     rating: fields.rating ?? 0,
     about: fields.about || '',
+    revision: 0,
   });
   return plainDoctor(row);
 }
 
-async function replaceDoctor(id, fields) {
+async function replaceDoctor(id, fields, expectedRevision) {
   const row = await Doctor.findByPk(parseId(id));
+  assertCurrentRevision(row, expectedRevision);
   await row.update({
     fullName: fields.fullName,
     specialty: fields.specialty,
     experienceYears: fields.experienceYears,
     pricePerHour: fields.pricePerHour,
     about: fields.about || '',
-    rating: fields.rating != null ? fields.rating : row.rating,
+    revision: nextRevision(row),
   });
   return plainDoctor(row);
 }
 
-async function patchDoctor(id, fields) {
+async function patchDoctor(id, fields, expectedRevision) {
   const row = await Doctor.findByPk(parseId(id));
-  await row.update(fields);
+  assertCurrentRevision(row, expectedRevision);
+  const next = { ...fields, revision: nextRevision(row) };
+  delete next.rating;
+  await row.update(next);
   return plainDoctor(row);
 }
 
@@ -203,13 +293,17 @@ async function findConsultation(id) {
 }
 
 async function consultationsOf(doctorId) {
-  const rows = await Consultation.findAll({ where: { doctorId: Number(doctorId) }, order: [['id', 'ASC']] });
+  const rows = await Consultation.findAll({
+    where: { doctorId: Number(doctorId) },
+    order: [['id', 'ASC']],
+  });
   return rows.map(plainConsultation);
 }
 
-async function queryConsultations(query) {
+async function queryConsultations(query, userId) {
   const { page, limit, sort, order, offset } = parseListQuery(query, ['id', 'date', 'price', 'patientName']);
-  const where = {};
+  if (!userId) return { data: [], meta: { page, limit, total: 0 } };
+  const where = { userId: Number(userId) };
   if (query.doctorId) {
     const id = parseId(String(query.doctorId));
     if (id == null) throw httpError(400, 'Некорректные query-параметры', ['doctorId: целое положительное число']);
@@ -222,27 +316,47 @@ async function queryConsultations(query) {
     where.status = query.status;
   }
   if (query.q) where.patientName = { [Op.iLike]: `%${String(query.q)}%` };
-  const result = await Consultation.findAndCountAll({ where, order: [[sort, order]], limit, offset });
+  const options = { where, order: [[sort, order]], limit, offset };
+  if (String(query.withDoctor) === '1') {
+    options.include = [{ model: Doctor, as: 'doctor', attributes: ['fullName', 'specialty'] }];
+  }
+  const result = await Consultation.findAndCountAll(options);
   return { data: result.rows.map(plainConsultation), meta: { page, limit, total: result.count } };
 }
 
-async function insertConsultation(fields) {
+async function insertConsultation(fields, userId) {
   const limits = getValidation();
+  if (!userId) throw httpError(401, 'Нужна авторизация. Войдите и повторите запись.');
+  const own = await Consultation.count({ where: { userId: Number(userId) } });
+  if (own >= limits.MAX_APPOINTMENTS) {
+    const err = httpError(400, `Не больше ${limits.MAX_APPOINTMENTS} записей.`, { max: limits.MAX_APPOINTMENTS });
+    err.code = 'APPOINTMENT_LIMIT';
+    throw err;
+  }
   if ((await Consultation.count()) >= limits.MAX_CONSULTATIONS) {
     throw httpError(400, `Уже ${limits.MAX_CONSULTATIONS} консультаций. Поднимите MAX_CONSULTATIONS в config/validation.txt.`);
   }
-  const row = await Consultation.create({ status: 'scheduled', ...fields });
+  await assertNoSlotConflict({ status: 'scheduled', ...fields });
+  const row = await Consultation.create({
+    status: 'scheduled',
+    revision: 0,
+    userId: Number(userId),
+    ...fields,
+  });
   return plainConsultation(row);
 }
 
-async function replaceConsultation(id, fields) {
+async function replaceConsultation(id, fields, expectedRevision) {
   const row = await Consultation.findByPk(parseId(id));
-  await row.update({ ...fields, id: row.id });
+  assertCurrentRevision(row, expectedRevision);
+  const next = { ...row.get({ plain: true }), ...fields, id: row.id };
+  await assertNoSlotConflict(next, row.id);
+  await row.update({ ...fields, revision: nextRevision(row) });
   return plainConsultation(row);
 }
 
-async function patchConsultation(id, fields) {
-  return replaceConsultation(id, fields);
+async function patchConsultation(id, fields, expectedRevision) {
+  return replaceConsultation(id, fields, expectedRevision);
 }
 
 async function removeConsultation(id) {
@@ -255,7 +369,9 @@ async function removeConsultation(id) {
 async function cancelConsultation(id) {
   const row = await Consultation.findByPk(parseId(id));
   if (!row) return null;
-  await row.update({ status: 'cancelled' });
+  if (row.status !== 'cancelled') {
+    await row.update({ status: 'cancelled', revision: nextRevision(row) });
+  }
   return plainConsultation(row);
 }
 
@@ -299,22 +415,23 @@ async function insertReview(fields) {
   if ((await Review.count()) >= limits.MAX_REVIEWS) {
     throw httpError(400, `Уже ${limits.MAX_REVIEWS} отзывов. Поднимите MAX_REVIEWS в config/validation.txt.`);
   }
-  const row = await Review.create(fields);
+  const row = await Review.create({ ...fields, revision: 0 });
   await refreshRating(row.doctorId);
   return plainReview(row);
 }
 
-async function replaceReview(id, fields) {
+async function replaceReview(id, fields, expectedRevision) {
   const row = await Review.findByPk(parseId(id));
+  assertCurrentRevision(row, expectedRevision);
   const previousDoctorId = row.doctorId;
-  await row.update({ ...fields, id: row.id });
+  await row.update({ ...fields, revision: nextRevision(row) });
   await refreshRating(previousDoctorId);
   if (row.doctorId !== previousDoctorId) await refreshRating(row.doctorId);
   return plainReview(row);
 }
 
-async function patchReview(id, fields) {
-  return replaceReview(id, fields);
+async function patchReview(id, fields, expectedRevision) {
+  return replaceReview(id, fields, expectedRevision);
 }
 
 async function removeReview(id) {
@@ -324,68 +441,6 @@ async function removeReview(id) {
   await row.destroy();
   await refreshRating(doctorId);
   return 'deleted';
-}
-
-async function listAppointments() {
-  const rows = await Appointment.findAll({
-    include: [{ model: Doctor, as: 'doctor' }],
-    order: [['id', 'ASC']],
-  });
-  return rows.map((row) => {
-    const item = row.get({ plain: true });
-    const doctor = item.doctor || {};
-    return {
-      id: item.id,
-      doctorId: item.doctorId,
-      hours: item.hours,
-      doctorName: doctor.fullName,
-      specialty: doctor.specialty,
-      pricePerHour: Number(doctor.pricePerHour || 0),
-    };
-  });
-}
-
-async function addAppointment(doctorId, hours) {
-  const limits = getValidation();
-  const doctor = await findDoctor(doctorId);
-  if (!doctor) throw httpError(404, 'Врач не найден');
-  const existing = await Appointment.findOne({ where: { doctorId: doctor.id } });
-  if (existing) {
-    const nextHours = Math.min(limits.MAX_HOURS, existing.hours + 1);
-    await existing.update({ hours: nextHours });
-    return listAppointments();
-  }
-  const count = await Appointment.count();
-  if (count >= limits.MAX_APPOINTMENTS) {
-    throw httpError(400, `Не больше ${limits.MAX_APPOINTMENTS} записей. Поднимите MAX_APPOINTMENTS в config/validation.txt.`);
-  }
-  await Appointment.create({
-    doctorId: doctor.id,
-    hours: hours || limits.MIN_HOURS,
-  });
-  return listAppointments();
-}
-
-async function setAppointmentHours(id, hours) {
-  const limits = getValidation();
-  const row = await Appointment.findByPk(parseId(id));
-  if (!row) throw httpError(404, 'Запись не найдена');
-  const value = Number(hours);
-  const clamped = Math.max(limits.MIN_HOURS, Math.min(limits.MAX_HOURS, Number.isFinite(value) ? value : limits.MIN_HOURS));
-  await row.update({ hours: clamped });
-  return listAppointments();
-}
-
-async function removeAppointment(id) {
-  const row = await Appointment.findByPk(parseId(id));
-  if (!row) return 'missing';
-  await row.destroy();
-  return 'deleted';
-}
-
-async function clearAppointments() {
-  await Appointment.destroy({ where: {} });
-  return [];
 }
 
 async function initDatabase() {
@@ -418,9 +473,5 @@ module.exports = {
   replaceReview,
   patchReview,
   removeReview,
-  listAppointments,
-  addAppointment,
-  setAppointmentHours,
-  removeAppointment,
-  clearAppointments,
+  takeRevision,
 };

@@ -1,24 +1,14 @@
 import { createContext, useContext, useEffect, useReducer, useState } from 'react';
-import { getLimits, getJson, sendJson } from '../api';
+import { getJson, getLimits, sendJson } from '../api';
+import { limitsOr } from '../formChecks';
 
 const AppointmentsStateContext = createContext(null);
 const AppointmentsDispatchContext = createContext(null);
-const AppointmentsLimitsContext = createContext({ MIN_HOURS: 1, MAX_HOURS: 8, MAX_APPOINTMENTS: 20 });
+const AppointmentsLimitsContext = createContext(limitsOr());
 
-let hourLimits = { MIN_HOURS: 1, MAX_HOURS: 8, MAX_APPOINTMENTS: 20 };
-
-export function setHourLimits(next) {
-  hourLimits = {
-    MIN_HOURS: Number(next.MIN_HOURS) || 1,
-    MAX_HOURS: Number(next.MAX_HOURS) || 8,
-    MAX_APPOINTMENTS: Number(next.MAX_APPOINTMENTS) || 20,
-  };
-}
-
-export const addItem = (doctor) => ({ type: 'ADD_ITEM', doctor });
-export const removeItem = (id) => ({ type: 'REMOVE_ITEM', id });
-export const setHours = (id, hours) => ({ type: 'SET_HOURS', id, hours });
-export const clearAppointments = () => ({ type: 'CLEAR' });
+export const bookConsultation = (fields) => ({ type: 'BOOK', fields });
+export const updateSlot = (id, fields) => ({ type: 'UPDATE_SLOT', id, fields });
+export const removeConsultation = (id) => ({ type: 'REMOVE', id });
 
 function appointmentsReducer(state, action) {
   switch (action.type) {
@@ -33,42 +23,40 @@ function appointmentsReducer(state, action) {
 
 export function AppointmentsProvider({ children }) {
   const [state, dispatch] = useReducer(appointmentsReducer, { items: [], rejected: null });
-  const [limits, setLimits] = useState(hourLimits);
+  const [limits, setLimits] = useState(limitsOr());
 
   async function reload() {
-    const body = await getJson('/api/appointments');
+    const body = await getJson('/api/consultations?limit=50&withDoctor=1');
     dispatch({ type: 'HYDRATE', items: body.data || [] });
   }
 
   useEffect(() => {
     getLimits().then((next) => {
-      if (!next) return;
-      setHourLimits(next);
-      setLimits({ ...hourLimits });
+      if (next) setLimits(limitsOr(next));
     });
-    reload().catch(() => dispatch({ type: 'HYDRATE', items: [] }));
+    const sync = () => {
+      reload().catch(() => dispatch({ type: 'HYDRATE', items: [] }));
+    };
+    sync();
+    window.addEventListener('mc-auth', sync);
+    return () => window.removeEventListener('mc-auth', sync);
   }, []);
 
   async function run(action) {
     try {
-      if (action.type === 'ADD_ITEM') {
-        const body = await sendJson('/api/appointments', 'POST', { doctorId: action.doctor.id });
-        dispatch({ type: 'HYDRATE', items: body.data || [] });
-        return;
-      }
-      if (action.type === 'REMOVE_ITEM') {
-        await sendJson(`/api/appointments/${action.id}`, 'DELETE');
+      if (action.type === 'BOOK') {
+        await sendJson('/api/consultations', 'POST', action.fields);
         await reload();
         return;
       }
-      if (action.type === 'SET_HOURS') {
-        const body = await sendJson(`/api/appointments/${action.id}`, 'PATCH', { hours: action.hours });
-        dispatch({ type: 'HYDRATE', items: body.data || [] });
+      if (action.type === 'UPDATE_SLOT') {
+        await sendJson(`/api/consultations/${action.id}`, 'PATCH', action.fields);
+        await reload();
         return;
       }
-      if (action.type === 'CLEAR') {
-        await sendJson('/api/appointments', 'DELETE');
-        dispatch({ type: 'HYDRATE', items: [] });
+      if (action.type === 'REMOVE') {
+        await sendJson(`/api/consultations/${action.id}`, 'DELETE');
+        await reload();
       }
     } catch (err) {
       dispatch({ type: 'REJECT', reason: err.message });
