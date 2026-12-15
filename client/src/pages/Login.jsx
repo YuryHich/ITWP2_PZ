@@ -1,62 +1,99 @@
-import { useEffect, useState } from 'react';
-import { useLocation, useNavigate } from 'react-router-dom';
-import { getUser, login } from '../auth';
-import { getLimits } from '../api';
+import { useState } from 'react';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { loginPatient, loginRole } from '../auth';
 import { useErrorModal } from '../components/ErrorModal';
+
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 export default function Login() {
   const navigate = useNavigate();
   const location = useLocation();
-  const existing = getUser();
-  const [name, setName] = useState(existing?.name || 'Анна Соколова');
-  const [maxName, setMaxName] = useState(120);
+  const [email, setEmail] = useState(location.state?.email || '');
+  const [password, setPassword] = useState('');
+  const [busy, setBusy] = useState(false);
   const { showError } = useErrorModal();
 
-  useEffect(() => {
-    getLimits().then((limits) => {
-      if (limits?.MAX_FULL_NAME) setMaxName(limits.MAX_FULL_NAME);
-    });
-  }, []);
+  function goNext() {
+    const destination = location.state?.from || '/dashboard';
+    navigate(destination, { replace: true });
+  }
+
+  function fail(err) {
+    const details = Array.isArray(err.details) && err.details.length ? err.details : [err.message || 'Сервер не ответил'];
+    showError('Вход не выполнен', details, `Код ${err.status || 500}`);
+  }
 
   function onSubmit(event) {
     event.preventDefault();
-    const value = String(name || '').trim();
+    if (busy) return;
+    const mail = String(email || '').trim().toLowerCase();
     const errors = [];
-    if (!value) errors.push('Укажите, как к вам обращаться');
-    if (value.length > maxName) errors.push(`Имя не длиннее ${maxName} символов`);
-    if (/[<>]/.test(value) || /https?:\/\//i.test(value)) errors.push('Имя содержит недопустимые символы');
+    if (!mail || mail.length > 120 || !EMAIL_RE.test(mail)) errors.push('Укажите почту в виде имени@домен.');
+    if (!password) errors.push('Укажите пароль.');
     if (errors.length) {
       showError('Вход не выполнен', errors, 'Код 400');
       return;
     }
-    login(value)
-      .then(() => {
-        const destination = location.state?.from || '/dashboard';
-        navigate(destination, { replace: true });
-      })
-      .catch((err) => {
-        showError('Вход не выполнен', [err.message || 'Сервер не ответил'], `Код ${err.status || 500}`);
-      });
+    setBusy(true);
+    loginPatient(mail, password)
+      .then(goNext)
+      .catch(fail)
+      .finally(() => setBusy(false));
+  }
+
+  function enterAs(role) {
+    if (busy) return;
+    setBusy(true);
+    loginRole(role)
+      .then(goNext)
+      .catch(fail)
+      .finally(() => setBusy(false));
   }
 
   return (
     <section className="card form-card">
-      <p className="eyebrow">Имитация входа</p>
-      <h1>Вход</h1>
+      <p className="eyebrow">Вход</p>
+      <h1>Вход в MedConnect</h1>
       {location.state?.from && (
-        <p className="errors">Код 401 · Чтобы открыть кабинет, сначала войдите.</p>
+        <p className="errors">Код 401 · Чтобы открыть эту страницу, сначала войдите.</p>
       )}
       <p className="lead">
-        Пароля нет: имя сохраняется в браузере и открывает кабинет. Если вы пришли
-        с закрытой страницы, после входа вернётесь именно на неё.
+        Пациент входит почтой и паролем. Врач и администратор входят кнопкой, отдельного пароля у них нет.
       </p>
       <form onSubmit={onSubmit}>
         <label>
-          Как к вам обращаться
-          <input value={name} onChange={(event) => setName(event.target.value)} required maxLength={maxName} />
+          Почта
+          <input
+            type="email"
+            autoComplete="username"
+            maxLength={120}
+            value={email}
+            onChange={(event) => setEmail(event.target.value)}
+          />
         </label>
-        <button className="btn" type="submit">Войти в кабинет</button>
+        <label>
+          Пароль
+          <input
+            type="password"
+            autoComplete="current-password"
+            maxLength={80}
+            value={password}
+            onChange={(event) => setPassword(event.target.value)}
+          />
+        </label>
+        <button className="btn" type="submit" disabled={busy}>Войти как пациент</button>
       </form>
+      <p className="hint">
+        Нет аккаунта? <Link to="/register">Зарегистрироваться</Link>
+      </p>
+      <p className="actions">
+        <button className="btn btn-ghost" type="button" disabled={busy} onClick={() => enterAs('doctor')}>
+          Войти как врач
+        </button>
+        <button className="btn btn-ghost" type="button" disabled={busy} onClick={() => enterAs('admin')}>
+          Войти как администратор
+        </button>
+      </p>
     </section>
   );
 }

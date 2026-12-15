@@ -105,8 +105,8 @@ function numericValue(text) {
 }
 
 function isSignedZero(text) {
-  const value = numericValue(stripLeadingPlus(text));
-  return text !== '' && Number.isFinite(value) && value === 0;
+  const normalized = stripLeadingPlus(String(text || '').trim());
+  return /^-?0(?:[.,]0+)?$/.test(normalized);
 }
 
 function fractionDigits(text) {
@@ -238,6 +238,7 @@ function parseIsoDate(raw) {
   const shapeError = rejectFieldShape(raw, label);
   if (shapeError) return { error: shapeError };
   const value = asText(raw).trim();
+  if (!value) return { error: 'Укажите дату консультации' };
   if (!DATE_RE.test(value)) return { error: 'Дата должна быть в формате ГГГГ-ММ-ДД' };
   const date = new Date(`${value}T00:00:00Z`);
   if (Number.isNaN(date.getTime()) || date.toISOString().slice(0, 10) !== value) {
@@ -250,6 +251,7 @@ function parseClock(raw, label) {
   const shapeError = rejectFieldShape(raw, label);
   if (shapeError) return { error: shapeError };
   const value = asText(raw).trim();
+  if (!value) return { error: `Укажите ${label}` };
   if (!TIME_RE.test(value)) return { error: `${label[0].toUpperCase()}${label.slice(1)} должно быть в формате ЧЧ:ММ` };
   return { value };
 }
@@ -265,6 +267,7 @@ function parseEnum(raw, label, allowed) {
   const shapeError = rejectFieldShape(raw, label);
   if (shapeError) return { error: shapeError };
   const value = asText(raw).trim();
+  if (!value) return { error: `Укажите ${label}` };
   if (!allowed.includes(value)) {
     return { error: `${label[0].toUpperCase()}${label.slice(1)}: ${allowed.join(' или ')}` };
   }

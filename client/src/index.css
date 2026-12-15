@@ -175,6 +175,12 @@ input, select, textarea {
   border: 1px solid var(--line);
   border-radius: 10px;
   padding: 10px 12px;
+  width: 100%;
+}
+
+input[type="date"],
+input[type="time"] {
+  min-height: 42px;
 }
 
 .split {

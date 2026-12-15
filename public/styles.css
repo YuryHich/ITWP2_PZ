@@ -34,6 +34,8 @@ code {
   background: #efe8db;
   padding: 0.05em 0.35em;
   border-radius: 4px;
+  overflow-wrap: anywhere;
+  word-break: break-all;
 }
 
 .site-header {
@@ -42,11 +44,13 @@ code {
   z-index: 30;
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
   gap: 28px;
   max-width: 1080px;
   margin: 0 auto;
   padding: 22px 24px 12px;
   background: var(--bg);
+  min-width: 0;
 }
 
 .logo {
@@ -57,7 +61,7 @@ code {
   letter-spacing: -0.03em;
 }
 
-.nav { display: flex; gap: 18px; flex: 1; }
+.nav { display: flex; flex-wrap: wrap; gap: 18px; flex: 1; min-width: 0; }
 
 .nav a {
   color: var(--muted);
@@ -71,9 +75,15 @@ code {
   border-bottom-color: var(--warm);
 }
 
-.userbox { display: flex; align-items: center; gap: 12px; }
+.userbox { display: flex; align-items: center; gap: 12px; min-width: 0; }
 
-.who { color: var(--muted); font-size: 0.95rem; }
+.who {
+  color: var(--muted);
+  font-size: 0.95rem;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
 
 main {
   max-width: 1080px;
@@ -100,8 +110,9 @@ h1 {
   font-weight: 600;
   letter-spacing: -0.03em;
   line-height: 1.15;
+  max-width: 100%;
   overflow-wrap: anywhere;
-  word-break: break-word;
+  word-break: break-all;
 }
 
 .lead {
@@ -114,6 +125,7 @@ h1 {
 
 .grid {
   width: 100%;
+  table-layout: fixed;
   border-collapse: collapse;
   background: var(--card);
   box-shadow: var(--shadow);
@@ -125,8 +137,10 @@ h1 {
   text-align: left;
   padding: 14px 16px;
   border-bottom: 1px solid var(--line);
+  max-width: 0;
+  min-width: 0;
   overflow-wrap: anywhere;
-  word-break: break-word;
+  word-break: break-all;
 }
 
 .grid th {
@@ -154,7 +168,7 @@ h1 {
   word-break: break-word;
 }
 
-.detail { max-width: 760px; overflow-wrap: anywhere; word-break: break-word; }
+.detail { max-width: 760px; min-width: 0; overflow-wrap: anywhere; word-break: break-word; }
 
 .detail h2 {
   font-family: var(--serif);
@@ -162,24 +176,40 @@ h1 {
   margin: 26px 0 8px;
 }
 
-.related { margin: 0; padding-left: 18px; }
-.related li { margin: 8px 0; }
+.related { margin: 0; padding-left: 18px; min-width: 0; }
+.related li {
+  margin: 8px 0;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
 
 .facts {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 12px;
   margin: 22px 0;
+  min-width: 0;
 }
 
 .facts div {
   background: #f7f3eb;
   border-radius: 12px;
   padding: 12px 14px;
+  min-width: 0;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  word-break: break-word;
 }
 
-.facts dt { color: var(--muted); font-size: 0.82rem; }
-.facts dd { margin: 4px 0 0; font-family: var(--serif); font-size: 1.25rem; }
+.facts dt { color: var(--muted); font-size: 0.82rem; overflow-wrap: anywhere; }
+.facts dd {
+  margin: 4px 0 0;
+  font-family: var(--serif);
+  font-size: 1.25rem;
+  overflow-wrap: anywhere;
+  word-break: break-all;
+}
 
 .form-card, .status-card { max-width: 680px; }
 
@@ -187,16 +217,20 @@ form { display: grid; gap: 14px; margin-top: 18px; }
 
 label { display: grid; gap: 6px; font-size: 0.92rem; color: var(--muted); }
 
-input, textarea {
+input, textarea, select {
   font: inherit;
   color: var(--ink);
   background: #fff;
   border: 1px solid var(--line);
   border-radius: 10px;
   padding: 10px 12px;
+  max-width: 100%;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  word-break: break-word;
 }
 
-.split { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+.split { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 14px; }
 
 .btn {
   display: inline-block;
@@ -216,6 +250,50 @@ input, textarea {
   color: var(--ink);
   border: 1px solid var(--line);
 }
+
+.btn-danger { background: var(--warm); color: #fff8f5; }
+.btn-small { padding: 6px 12px; font-size: 0.85rem; }
+.btn:disabled { opacity: 0.6; cursor: progress; }
+
+.split-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+
+.inline-form { display: block; margin: 0; flex: 0 0 auto; }
+.danger-zone { margin: 0 0 8px; }
+
+.related-item {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+.related-text {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+
+.subform {
+  margin: 18px 0 8px;
+  padding: 18px 20px;
+  background: #f7f3eb;
+  border-radius: 14px;
+  min-width: 0;
+  overflow: hidden;
+}
+.subform h3 {
+  margin: 0;
+  font-family: var(--serif);
+  font-size: 1.15rem;
+  overflow-wrap: anywhere;
+}
+.subform form { margin-top: 12px; }
+.subform .hint { margin: 0; }
+.sync-note { margin: 8px 0 0; color: #8a341f; }
+.sync-note[hidden] { display: none; }
+.related-block { margin: 8px 0 16px; }
+
+input[type="date"], input[type="time"] { width: 100%; }
 
 .errors {
   margin: 16px 0 0;
@@ -248,10 +326,23 @@ input, textarea {
   border-radius: 16px;
   max-width: 420px;
   width: calc(100% - 32px);
+  min-width: 0;
   box-shadow: var(--shadow);
+  overflow-wrap: anywhere;
+  word-break: break-word;
 }
-.modal-list { margin: 12px 0 18px; padding-left: 18px; }
+.modal-list {
+  margin: 12px 0 18px;
+  padding-left: 18px;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
 body.modal-open { overflow: hidden; }
+
+.hint, .empty, .notice {
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
 
 .site-footer {
   max-width: 1080px;
@@ -259,13 +350,26 @@ body.modal-open { overflow: hidden; }
   padding: 8px 24px 28px;
   display: flex;
   justify-content: space-between;
+  flex-wrap: wrap;
   gap: 12px;
   color: var(--muted);
   font-size: 0.88rem;
+  min-width: 0;
+}
+
+.site-footer span {
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 @media (max-width: 800px) {
   .site-header, .site-footer { flex-wrap: wrap; }
-  .facts, .split { grid-template-columns: 1fr 1fr; }
+  .facts, .split { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .split-3 { grid-template-columns: minmax(0, 1fr); }
   h1 { font-size: 2rem; }
+}
+
+@media (max-width: 520px) {
+  .facts, .split { grid-template-columns: minmax(0, 1fr); }
+  .related-item { flex-direction: column; }
 }

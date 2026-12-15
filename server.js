@@ -11,6 +11,7 @@ const pages = require('./routes/pages');
 const doctorsApi = require('./routes/api/doctors');
 const consultationsApi = require('./routes/api/consultations');
 const reviewsApi = require('./routes/api/reviews');
+const authApi = require('./routes/api/auth');
 const swaggerUi = require('swagger-ui-express');
 const openapi = require('./docs/openapi');
 const createRateLimit = require('./middleware/rateLimit');
@@ -27,6 +28,13 @@ app.set('view engine', 'ejs');
 app.set('views', path.join(__dirname, 'views'));
 app.set('query parser', 'simple');
 
+app.locals.yearsWord = (count) => {
+  const last = Math.abs(Number(count)) % 100;
+  if (last >= 11 && last <= 14) return 'лет';
+  if (last % 10 === 1) return 'год';
+  if (last % 10 >= 2 && last % 10 <= 4) return 'года';
+  return 'лет';
+};
 app.locals.formatPrice = (value) => `${Number(value)} BYN`;
 app.locals.formatRating = (value) => (Number(value) ? Number(value).toFixed(1) : 'нет оценок');
 app.locals.consultationStatus = {
@@ -78,6 +86,7 @@ app.use('/api', (req, res, next) => {
   if (['POST', 'PUT', 'PATCH', 'DELETE'].includes(req.method)) return writeLimit(req, res, next);
   next();
 });
+app.use('/api/auth', authApi);
 app.use('/api/doctors', doctorsApi);
 app.use('/api/consultations', consultationsApi);
 app.use('/api/reviews', reviewsApi);

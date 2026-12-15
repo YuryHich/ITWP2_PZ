@@ -9,12 +9,13 @@ import About from './pages/About';
 import Login from './pages/Login';
 import Dashboard from './pages/Dashboard';
 import Add from './pages/Add';
+import Register from './pages/Register';
 import NotFound from './pages/NotFound';
 
 /**
  * Маршруты собраны в одном месте.
  * CatalogLayout держит вложенные /catalog и /catalog/:id и рисует их через Outlet.
- * Кабинет и форма /add закрыты PrivateRoute: без записи в localStorage произойдёт переход на /login.
+ * Кабинет закрыт для любого вошедшего. /add пускает только администратора.
  */
 export default function App() {
   return (
@@ -27,6 +28,7 @@ export default function App() {
         </Route>
         <Route path="about" element={<About />} />
         <Route path="login" element={<Login />} />
+        <Route path="register" element={<Register />} />
         <Route
           path="dashboard"
           element={(
@@ -38,7 +40,7 @@ export default function App() {
         <Route
           path="add"
           element={(
-            <PrivateRoute>
+            <PrivateRoute role="admin">
               <Add />
             </PrivateRoute>
           )}

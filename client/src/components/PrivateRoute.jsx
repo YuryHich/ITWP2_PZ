@@ -1,11 +1,22 @@
-import { Navigate, useLocation } from 'react-router-dom';
+import { Link, Navigate, useLocation } from 'react-router-dom';
 import { getUser } from '../auth';
 
-/** Неавторизованного пользователя уводим на вход и запоминаем, откуда он пришёл. */
-export default function PrivateRoute({ children }) {
+/** Невошедшего уводим на вход. Вошедшего без нужной роли оставляем на странице с кодом 403. */
+export default function PrivateRoute({ children, role }) {
   const location = useLocation();
-  if (!getUser()) {
+  const user = getUser();
+  if (!user) {
     return <Navigate to="/login" replace state={{ from: location.pathname }} />;
+  }
+  if (role && user.role !== role) {
+    return (
+      <section className="card status-card">
+        <p className="eyebrow">403</p>
+        <h1>Эта страница только для администратора</h1>
+        <p className="lead">Добавлять карточки может только администратор. Войдите кнопкой «Войти как администратор».</p>
+        <p><Link className="btn" to="/catalog">В каталог</Link></p>
+      </section>
+    );
   }
   return children;
 }

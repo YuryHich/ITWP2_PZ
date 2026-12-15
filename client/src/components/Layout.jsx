@@ -23,14 +23,14 @@ export default function Layout() {
         <nav className="nav">
           <NavLink to="/" end className={linkClass}>Главная</NavLink>
           <NavLink to="/catalog" className={linkClass}>Каталог</NavLink>
-          <NavLink to="/add" className={linkClass}>Новая карточка</NavLink>
+          {user?.role === 'admin' && <NavLink to="/add" className={linkClass}>Новая карточка</NavLink>}
           <NavLink to="/about" className={linkClass}>О проекте</NavLink>
           <a href="/api-docs" className="nav-link">API</a>
           {user
             ? <NavLink to="/dashboard" className={linkClass}>Кабинет</NavLink>
             : <NavLink to="/login" className={linkClass}>Вход</NavLink>}
         </nav>
-        <span className="who">{user ? user.name : 'Гость'}</span>
+        <span className="who">{user ? user.name : 'Не авторизован'}</span>
       </header>
       <p className="crumb">{location.pathname}</p>
       <main>

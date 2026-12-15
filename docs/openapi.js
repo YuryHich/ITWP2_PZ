@@ -4,7 +4,7 @@ module.exports = {
   info: {
     title: 'MedConnect API',
     version: '1.0.0',
-    description: 'Врачи, консультации и отзывы платформы онлайн-консультаций. Данные хранятся в памяти процесса.',
+    description: 'Врачи, консультации и отзывы платформы онлайн-консультаций. Данные сохраняются в файл data/store.json. Каталог читается без входа. Пациент входит почтой и паролем: в users.json лежат открытая почта и хэш пары почта и пароль, в cookie — сессионный токен. Врач (cookie mc_auth=doctor) оставляет отзыв и записывает консультацию. Добавление, изменение и удаление доступны администратору (cookie mc_auth=admin). PUT и PATCH требуют revision — номер версии записи. Если номер устарел, ответ 409 и запись не затирается.',
   },
   servers: [{ url: 'http://localhost:3000' }],
   tags: [
@@ -40,8 +40,8 @@ module.exports = {
     },
     '/api/doctors/{id}': {
       get: { tags: ['doctors'], summary: 'Карточка врача', parameters: [{ $ref: '#/components/parameters/id' }], responses: { 200: { description: 'Найден' }, 404: { description: 'Не найден' } } },
-      put: { tags: ['doctors'], summary: 'Полностью заменить карточку', parameters: [{ $ref: '#/components/parameters/id' }], requestBody: { required: true, content: { 'application/json': { schema: { $ref: '#/components/schemas/DoctorWrite' } } } }, responses: { 200: { description: 'Обновлено' }, 400: { description: 'Некорректные данные' }, 404: { description: 'Не найден' }, 409: { description: 'Дубликат ФИО и специализации' } } },
-      patch: { tags: ['doctors'], summary: 'Изменить отдельные поля', parameters: [{ $ref: '#/components/parameters/id' }], requestBody: { required: true, content: { 'application/json': { schema: { $ref: '#/components/schemas/DoctorPatch' } } } }, responses: { 200: { description: 'Обновлено' }, 400: { description: 'Некорректные данные' }, 404: { description: 'Не найден' }, 409: { description: 'Дубликат ФИО и специализации' } } },
+      put: { tags: ['doctors'], summary: 'Полностью заменить карточку', parameters: [{ $ref: '#/components/parameters/id' }], requestBody: { required: true, content: { 'application/json': { schema: { $ref: '#/components/schemas/DoctorWrite' } } } }, responses: { 200: { description: 'Обновлено' }, 400: { description: 'Некорректные данные или нет revision' }, 401: { description: 'Нет входа' }, 403: { description: 'Только администратор' }, 404: { description: 'Не найден' }, 409: { description: 'Дубликат ФИО и специализации или устаревший revision' } } },
+      patch: { tags: ['doctors'], summary: 'Изменить отдельные поля', parameters: [{ $ref: '#/components/parameters/id' }], requestBody: { required: true, content: { 'application/json': { schema: { $ref: '#/components/schemas/DoctorPatch' } } } }, responses: { 200: { description: 'Обновлено' }, 400: { description: 'Некорректные данные или нет revision' }, 401: { description: 'Нет входа' }, 403: { description: 'Только администратор' }, 404: { description: 'Не найден' }, 409: { description: 'Дубликат ФИО и специализации или устаревший revision' } } },
       delete: { tags: ['doctors'], summary: 'Удалить врача', parameters: [{ $ref: '#/components/parameters/id' }], responses: { 204: { description: 'Удалено' }, 404: { description: 'Не найден' }, 409: { description: 'Есть связанные консультации или отзывы' } } },
     },
     '/api/doctors/{id}/consultations': {
@@ -69,8 +69,8 @@ module.exports = {
     },
     '/api/consultations/{id}': {
       get: { tags: ['consultations'], summary: 'Консультация', parameters: [{ $ref: '#/components/parameters/id' }], responses: { 200: { description: 'Найдена' }, 404: { description: 'Не найдена' } } },
-      put: { tags: ['consultations'], summary: 'Полностью заменить консультацию', parameters: [{ $ref: '#/components/parameters/id' }], requestBody: { required: true, content: { 'application/json': { schema: { $ref: '#/components/schemas/ConsultationReplace' } } } }, responses: { 200: { description: 'Обновлено' }, 400: { description: 'Некорректные данные' }, 404: { description: 'Не найдена' }, 409: { description: 'У врача уже есть консультация в этом интервале' } } },
-      patch: { tags: ['consultations'], summary: 'Изменить отдельные поля', parameters: [{ $ref: '#/components/parameters/id' }], requestBody: { required: true, content: { 'application/json': { schema: { $ref: '#/components/schemas/ConsultationPatch' } } } }, responses: { 200: { description: 'Обновлено' }, 400: { description: 'Некорректные данные' }, 404: { description: 'Не найдена' }, 409: { description: 'У врача уже есть консультация в этом интервале' } } },
+      put: { tags: ['consultations'], summary: 'Полностью заменить консультацию', parameters: [{ $ref: '#/components/parameters/id' }], requestBody: { required: true, content: { 'application/json': { schema: { $ref: '#/components/schemas/ConsultationReplace' } } } }, responses: { 200: { description: 'Обновлено' }, 400: { description: 'Некорректные данные или нет revision' }, 401: { description: 'Нет входа' }, 403: { description: 'Только администратор' }, 404: { description: 'Не найдена' }, 409: { description: 'Занятый интервал или устаревший revision' } } },
+      patch: { tags: ['consultations'], summary: 'Изменить отдельные поля', parameters: [{ $ref: '#/components/parameters/id' }], requestBody: { required: true, content: { 'application/json': { schema: { $ref: '#/components/schemas/ConsultationPatch' } } } }, responses: { 200: { description: 'Обновлено' }, 400: { description: 'Некорректные данные или нет revision' }, 401: { description: 'Нет входа' }, 403: { description: 'Только администратор' }, 404: { description: 'Не найдена' }, 409: { description: 'Занятый интервал или устаревший revision' } } },
       delete: { tags: ['consultations'], summary: 'Удалить консультацию', parameters: [{ $ref: '#/components/parameters/id' }], responses: { 204: { description: 'Удалено' }, 404: { description: 'Не найдена' } } },
     },
     '/api/consultations/{id}/cancel': {
@@ -93,8 +93,8 @@ module.exports = {
     },
     '/api/reviews/{id}': {
       get: { tags: ['reviews'], summary: 'Отзыв', parameters: [{ $ref: '#/components/parameters/id' }], responses: { 200: { description: 'Найден' }, 404: { description: 'Не найден' } } },
-      put: { tags: ['reviews'], summary: 'Полностью заменить отзыв', parameters: [{ $ref: '#/components/parameters/id' }], requestBody: { required: true, content: { 'application/json': { schema: { $ref: '#/components/schemas/ReviewWrite' } } } }, responses: { 200: { description: 'Обновлено' }, 400: { description: 'Некорректные данные' }, 404: { description: 'Не найден' } } },
-      patch: { tags: ['reviews'], summary: 'Изменить отдельные поля', parameters: [{ $ref: '#/components/parameters/id' }], requestBody: { required: true, content: { 'application/json': { schema: { $ref: '#/components/schemas/ReviewPatch' } } } }, responses: { 200: { description: 'Обновлено' }, 400: { description: 'Некорректные данные' }, 404: { description: 'Не найден' } } },
+      put: { tags: ['reviews'], summary: 'Полностью заменить отзыв', parameters: [{ $ref: '#/components/parameters/id' }], requestBody: { required: true, content: { 'application/json': { schema: { $ref: '#/components/schemas/ReviewWrite' } } } }, responses: { 200: { description: 'Обновлено' }, 400: { description: 'Некорректные данные или нет revision' }, 401: { description: 'Нет входа' }, 403: { description: 'Только администратор' }, 404: { description: 'Не найден' }, 409: { description: 'Устаревший revision' } } },
+      patch: { tags: ['reviews'], summary: 'Изменить отдельные поля', parameters: [{ $ref: '#/components/parameters/id' }], requestBody: { required: true, content: { 'application/json': { schema: { $ref: '#/components/schemas/ReviewPatch' } } } }, responses: { 200: { description: 'Обновлено' }, 400: { description: 'Некорректные данные или нет revision' }, 401: { description: 'Нет входа' }, 403: { description: 'Только администратор' }, 404: { description: 'Не найден' }, 409: { description: 'Устаревший revision' } } },
       delete: { tags: ['reviews'], summary: 'Удалить отзыв', parameters: [{ $ref: '#/components/parameters/id' }], responses: { 204: { description: 'Удалено' }, 404: { description: 'Не найден' } } },
     },
   },
@@ -126,6 +126,7 @@ module.exports = {
           pricePerHour: { type: 'number' },
           rating: { type: 'number', description: 'Средняя оценка по отзывам' },
           about: { type: 'string' },
+          revision: { type: 'integer', description: 'Номер версии. Каждое сохранение увеличивает его на 1.' },
         },
       },
       DoctorWrite: {
@@ -137,6 +138,7 @@ module.exports = {
           experienceYears: { type: 'integer', example: 6 },
           pricePerHour: { type: 'number', example: 60 },
           about: { type: 'string' },
+          revision: { type: 'integer', description: 'Обязателен для PUT. При создании не нужен.' },
         },
       },
       DoctorPatch: {
@@ -147,6 +149,7 @@ module.exports = {
           experienceYears: { type: 'integer' },
           pricePerHour: { type: 'number' },
           about: { type: 'string' },
+          revision: { type: 'integer', description: 'Обязателен. Текущий номер версии записи.' },
         },
       },
       DoctorPage: {
@@ -168,6 +171,7 @@ module.exports = {
           format: { type: 'string', enum: ['chat', 'video'] },
           price: { type: 'number', example: 40 },
           status: { type: 'string', enum: ['scheduled', 'completed', 'cancelled'] },
+          revision: { type: 'integer', description: 'Обязателен для PUT. При создании не нужен.' },
         },
       },
       ConsultationReplace: {
@@ -187,6 +191,7 @@ module.exports = {
           format: { type: 'string', enum: ['chat', 'video'] },
           price: { type: 'number' },
           status: { type: 'string', enum: ['scheduled', 'completed', 'cancelled'] },
+          revision: { type: 'integer', description: 'Обязателен. Текущий номер версии записи.' },
         },
       },
       ReviewWrite: {
@@ -197,6 +202,7 @@ module.exports = {
           author: { type: 'string', example: 'Иван Петров' },
           rating: { type: 'integer', minimum: 1, maximum: 5, example: 5 },
           comment: { type: 'string', example: 'Понятно объяснила результаты.' },
+          revision: { type: 'integer', description: 'Обязателен для PUT. При создании не нужен.' },
         },
       },
       ReviewPatch: {
@@ -206,6 +212,7 @@ module.exports = {
           author: { type: 'string' },
           rating: { type: 'integer', minimum: 1, maximum: 5 },
           comment: { type: 'string' },
+          revision: { type: 'integer', description: 'Обязателен. Текущий номер версии записи.' },
         },
       },
     },

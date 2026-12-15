@@ -23,7 +23,7 @@ const DEFAULTS = {
 const NAME_CHARS = /[A-Za-zА-Яа-яЁёІіЎў'’.\-\s]/;
 const SPECIALTY_CHARS = /[A-Za-zА-Яа-яЁёІіЎў0-9\s\-]/;
 
-function collapseSpaces(value) {
+export function collapseSpaces(value) {
   return String(value || '').replace(/\s+/g, ' ').trim();
 }
 
@@ -85,7 +85,7 @@ function sanitizeField(field, value) {
   return value;
 }
 
-function validateDoctor(form, limits) {
+export function validateDoctor(form, limits) {
   const errors = [];
   const fullName = collapseSpaces(form.fullName);
   const specialty = collapseSpaces(form.specialty);
@@ -215,7 +215,7 @@ export default function Add() {
 
   return (
     <section className="card form-card">
-      <p className="eyebrow">Только для вошедшего пользователя</p>
+      <p className="eyebrow">Только для администратора</p>
       <h1>Новая карточка врача</h1>
       <p className="lead">После отправки запись сохранится через API. Лимиты читаются из config/validation.txt.</p>
       <form onSubmit={onSubmit} noValidate>

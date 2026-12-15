@@ -1,5 +1,8 @@
 <%- include('partials/header') %>
 
+<% var isAdmin = user.role === 'admin'; %>
+<% var isGuest = user.role === 'guest'; %>
+
 <article class="card detail">
   <p class="eyebrow"><%= doctor.specialty %></p>
   <h1><%= doctor.fullName %></h1>
@@ -7,7 +10,7 @@
   <dl class="facts">
     <div>
       <dt>Стаж</dt>
-      <dd><%= doctor.experienceYears %> лет</dd>
+      <dd><%= doctor.experienceYears %> <%= yearsWord(doctor.experienceYears) %></dd>
     </div>
     <div>
       <dt>Стоимость часа</dt>
@@ -22,20 +25,262 @@
       <dd><%= doctor.id %></dd>
     </div>
   </dl>
+
+  <% if (isAdmin) { %>
+    <section class="subform">
+      <h2>Изменить карточку</h2>
+      <% if (doctorCode === 409 && doctorErrors.length) { %>
+        <p class="sync-note"><%= doctorErrors[0] %></p>
+      <% } else { %>
+        <p class="sync-note" hidden></p>
+      <% } %>
+      <% if (doctorErrors.length) { %>
+        <div class="errors" hidden data-title="Карточка не сохранена" data-code="Код <%= doctorCode %>">
+          <ul>
+            <% doctorErrors.forEach(function (error) { %>
+              <li><%= error %></li>
+            <% }) %>
+          </ul>
+        </div>
+      <% } %>
+      <form method="post" action="/item/<%= doctor.id %>" novalidate data-validate="doctor" data-mode="edit"
+        data-sync-url="/api/doctors/<%= doctor.id %>"
+        data-gone="Карточка врача уже удалена другим пользователем."
+        data-max-full-name="<%= limits.MAX_FULL_NAME %>"
+        data-max-specialty="<%= limits.MAX_SPECIALTY %>"
+        data-max-about="<%= limits.MAX_ABOUT %>"
+        data-min-experience="<%= limits.MIN_EXPERIENCE %>"
+        data-max-experience="<%= limits.MAX_EXPERIENCE %>"
+        data-min-price="<%= limits.MIN_PRICE %>"
+        data-max-price="<%= limits.MAX_PRICE %>"
+        data-existing="<%= JSON.stringify(existingKeys) %>"
+      >
+        <input type="hidden" name="revision" value="<%= doctorRevision %>">
+        <input type="hidden" name="touched" value="">
+        <label>
+          ФИО
+          <input name="fullName" type="text" maxlength="<%= limits.MAX_FULL_NAME %>"
+            autocomplete="name" spellcheck="false" data-filter="fullName"
+            value="<%= doctorForm.fullName %>">
+        </label>
+        <label>
+          Специализация
+          <input name="specialty" type="text" maxlength="<%= limits.MAX_SPECIALTY %>"
+            autocomplete="off" data-filter="specialty" value="<%= doctorForm.specialty %>">
+        </label>
+        <div class="split">
+          <label>
+            Стаж, лет
+            <input name="experienceYears" type="text" inputmode="numeric"
+              maxlength="<%= String(limits.MAX_EXPERIENCE).length %>" autocomplete="off" data-filter="experience"
+              value="<%= doctorForm.experienceYears %>">
+          </label>
+          <label>
+            Стоимость часа, BYN
+            <input name="pricePerHour" type="text" inputmode="decimal"
+              maxlength="<%= String(limits.MAX_PRICE).length + 3 %>" autocomplete="off" data-filter="price"
+              value="<%= doctorForm.pricePerHour %>">
+          </label>
+        </div>
+        <label>
+          О враче
+          <textarea name="about" rows="4" maxlength="<%= limits.MAX_ABOUT %>" data-filter="about"><%= doctorForm.about %></textarea>
+        </label>
+        <button class="btn" type="submit" data-idle="Сохранить карточку">Сохранить карточку</button>
+      </form>
+    </section>
+    <form class="inline-form danger-zone" method="post" action="/item/<%= doctor.id %>/delete"
+      data-confirm="Удалить карточку врача «<%= doctor.fullName %>» из каталога?">
+      <button class="btn btn-danger" type="submit">Удалить карточку врача</button>
+    </form>
+  <% } %>
+
   <h2>Консультации</h2>
   <% if (!consultations.length) { %>
     <p class="hint">Записей пока нет.</p>
   <% } else { %>
     <ul class="related">
       <% consultations.forEach(function (item) { %>
-        <li>
-          <%= item.date %>, <%= item.startTime %>–<%= item.endTime %>
-          · <%= item.patientName %>
-          · <%= consultationFormat[item.format] %>
-          · <%= consultationStatus[item.status] %>
+        <% var edit = consultationEdits[item.id] || {}; %>
+        <% var editForm = edit.form || {
+          patientName: item.patientName,
+          date: item.date,
+          startTime: item.startTime,
+          endTime: item.endTime,
+          format: item.format,
+          status: item.status,
+          price: item.price
+        }; %>
+        <% var editRevision = edit.revision != null ? edit.revision : (item.revision || 0); %>
+        <% var editErrors = edit.errors || []; %>
+        <% var editCode = edit.code || 400; %>
+        <li class="related-block">
+          <div class="related-item">
+            <span class="related-text">
+              <%= item.date %>, <%= item.startTime %>–<%= item.endTime %>
+              · <%= item.patientName %>
+              · <%= consultationFormat[item.format] %>
+              · <%= consultationStatus[item.status] %>
+            </span>
+            <% if (isAdmin) { %>
+              <form class="inline-form" method="post" action="/consultations/<%= item.id %>/delete"
+                data-confirm="Удалить консультацию <%= item.date %> <%= item.startTime %>–<%= item.endTime %>?">
+                <input type="hidden" name="doctorId" value="<%= doctor.id %>">
+                <button class="btn btn-danger btn-small" type="submit">Удалить</button>
+              </form>
+            <% } %>
+          </div>
+          <% if (isAdmin) { %>
+            <section class="subform">
+              <h3>Изменить консультацию</h3>
+              <% if (editCode === 409 && editErrors.length) { %>
+                <p class="sync-note"><%= editErrors[0] %></p>
+              <% } else { %>
+                <p class="sync-note" hidden></p>
+              <% } %>
+              <% if (editErrors.length) { %>
+                <div class="errors" hidden data-title="Консультация не сохранена" data-code="Код <%= editCode %>">
+                  <ul>
+                    <% editErrors.forEach(function (error) { %>
+                      <li><%= error %></li>
+                    <% }) %>
+                  </ul>
+                </div>
+              <% } %>
+              <form method="post" action="/consultations/<%= item.id %>" novalidate
+                data-validate="consultation" data-edit="1"
+                data-sync-url="/api/consultations/<%= item.id %>"
+                data-gone="Эта консультация уже удалена в другой вкладке или другим пользователем."
+                data-doctor-name="<%= doctor.fullName %>"
+                data-max-patient-name="<%= limits.MAX_PATIENT_NAME %>"
+                data-min-price="<%= limits.MIN_PRICE %>"
+                data-max-price="<%= limits.MAX_PRICE %>"
+                data-today="<%= booking.today %>"
+                data-last-day="<%= booking.lastDay %>"
+                data-days="<%= booking.days %>"
+                data-original-date="<%= item.date %>"
+                data-original-start="<%= item.startTime %>"
+                data-busy="<%= JSON.stringify(busySlots.filter(function (slot) { return slot.id !== item.id; })) %>"
+              >
+                <input type="hidden" name="doctorId" value="<%= doctor.id %>">
+                <input type="hidden" name="revision" value="<%= editRevision %>">
+                <input type="hidden" name="touched" value="">
+                <label>
+                  Имя пациента
+                  <input name="patientName" type="text" maxlength="<%= limits.MAX_PATIENT_NAME %>"
+                    autocomplete="name" spellcheck="false" data-filter="fullName"
+                    value="<%= editForm.patientName %>">
+                </label>
+                <div class="split split-3">
+                  <label>
+                    Дата
+                    <input name="date" type="date" value="<%= editForm.date %>">
+                  </label>
+                  <label>
+                    Начало
+                    <input name="startTime" type="time" step="60" value="<%= editForm.startTime %>">
+                  </label>
+                  <label>
+                    Окончание
+                    <input name="endTime" type="time" step="60" value="<%= editForm.endTime %>">
+                  </label>
+                </div>
+                <div class="split">
+                  <label>
+                    Формат
+                    <select name="format">
+                      <option value="video" <%= editForm.format === 'video' ? 'selected' : '' %>>видео</option>
+                      <option value="chat" <%= editForm.format === 'chat' ? 'selected' : '' %>>чат</option>
+                    </select>
+                  </label>
+                  <label>
+                    Статус
+                    <select name="status">
+                      <option value="scheduled" <%= editForm.status === 'scheduled' ? 'selected' : '' %>>назначена</option>
+                      <option value="completed" <%= editForm.status === 'completed' ? 'selected' : '' %>>завершена</option>
+                      <option value="cancelled" <%= editForm.status === 'cancelled' ? 'selected' : '' %>>отменена</option>
+                    </select>
+                  </label>
+                </div>
+                <label>
+                  Стоимость, BYN
+                  <input name="price" type="text" inputmode="decimal"
+                    maxlength="<%= String(limits.MAX_PRICE).length + 3 %>" autocomplete="off" data-filter="price"
+                    value="<%= editForm.price %>">
+                </label>
+                <button class="btn" type="submit" data-idle="Сохранить консультацию">Сохранить консультацию</button>
+              </form>
+            </section>
+          <% } %>
         </li>
       <% }) %>
     </ul>
+  <% } %>
+
+  <% if (!isGuest) { %>
+    <section class="subform">
+      <h3>Назначить консультацию</h3>
+      <% if (consultationErrors.length) { %>
+        <div class="errors" hidden data-title="Консультация не назначена" data-code="Код <%= consultationCode %>">
+          <ul>
+            <% consultationErrors.forEach(function (error) { %>
+              <li><%= error %></li>
+            <% }) %>
+          </ul>
+        </div>
+      <% } %>
+      <form method="post" action="/item/<%= doctor.id %>/consultations" novalidate data-validate="consultation"
+        data-doctor-name="<%= doctor.fullName %>"
+        data-max-patient-name="<%= limits.MAX_PATIENT_NAME %>"
+        data-min-price="<%= limits.MIN_PRICE %>"
+        data-max-price="<%= limits.MAX_PRICE %>"
+        data-price-per-hour="<%= doctor.pricePerHour %>"
+        data-today="<%= booking.today %>"
+        data-last-day="<%= booking.lastDay %>"
+        data-days="<%= booking.days %>"
+        data-busy="<%= JSON.stringify(busySlots) %>"
+      >
+        <label>
+          Имя пациента
+          <input name="patientName" type="text" maxlength="<%= limits.MAX_PATIENT_NAME %>"
+            autocomplete="name" spellcheck="false" data-filter="fullName"
+            value="<%= consultationForm.patientName %>">
+        </label>
+        <div class="split split-3">
+          <label>
+            Дата
+            <input name="date" type="date" min="<%= booking.today %>" max="<%= booking.lastDay %>"
+              value="<%= consultationForm.date %>">
+          </label>
+          <label>
+            Начало
+            <input name="startTime" type="time" step="60" value="<%= consultationForm.startTime %>">
+          </label>
+          <label>
+            Окончание
+            <input name="endTime" type="time" step="60" value="<%= consultationForm.endTime %>">
+          </label>
+        </div>
+        <div class="split">
+          <label>
+            Формат
+            <select name="format">
+              <option value="" <%= consultationForm.format ? '' : 'selected' %>>Выберите формат</option>
+              <option value="video" <%= consultationForm.format === 'video' ? 'selected' : '' %>>видео</option>
+              <option value="chat" <%= consultationForm.format === 'chat' ? 'selected' : '' %>>чат</option>
+            </select>
+          </label>
+          <label>
+            Стоимость, BYN
+            <input name="price" type="text" inputmode="decimal"
+              maxlength="<%= String(limits.MAX_PRICE).length + 3 %>" autocomplete="off" data-filter="price"
+              value="<%= consultationForm.price %>">
+          </label>
+        </div>
+        <p class="hint">Статус новой консультации: <strong>назначена</strong>. Дата — с <%= booking.today %> по <%= booking.lastDay %>.</p>
+        <button class="btn" type="submit" data-idle="Назначить консультацию">Назначить консультацию</button>
+      </form>
+    </section>
   <% } %>
 
   <h2>Отзывы</h2>
@@ -44,9 +289,62 @@
   <% } else { %>
     <ul class="related">
       <% reviews.forEach(function (item) { %>
-        <li><strong><%= item.author %></strong> · <%= item.rating %>/5<br><%= item.comment %></li>
+        <li class="related-item">
+          <span class="related-text"><strong><%= item.author %></strong> · <%= item.rating %>/5<br><%= item.comment %></span>
+          <% if (isAdmin) { %>
+            <form class="inline-form" method="post" action="/reviews/<%= item.id %>/delete"
+              data-confirm="Удалить отзыв автора «<%= item.author %>»?">
+              <input type="hidden" name="doctorId" value="<%= doctor.id %>">
+              <button class="btn btn-danger btn-small" type="submit">Удалить</button>
+            </form>
+          <% } %>
+        </li>
       <% }) %>
     </ul>
+  <% } %>
+
+  <% if (!isGuest) { %>
+    <section class="subform">
+      <h3>Оставить отзыв</h3>
+      <% if (reviewErrors.length) { %>
+        <div class="errors" hidden data-title="Отзыв не сохранён" data-code="Код <%= reviewCode %>">
+          <ul>
+            <% reviewErrors.forEach(function (error) { %>
+              <li><%= error %></li>
+            <% }) %>
+          </ul>
+        </div>
+      <% } %>
+      <form method="post" action="/item/<%= doctor.id %>/reviews" novalidate data-validate="review"
+        data-doctor-name="<%= doctor.fullName %>"
+        data-max-author="<%= limits.MAX_AUTHOR %>"
+        data-min-rating="<%= limits.MIN_RATING %>"
+        data-max-rating="<%= limits.MAX_RATING %>"
+        data-max-comment="<%= limits.MAX_COMMENT %>"
+      >
+        <div class="split">
+          <label>
+            Автор
+            <input name="author" type="text" maxlength="<%= limits.MAX_AUTHOR %>"
+              autocomplete="name" spellcheck="false" data-filter="fullName"
+              value="<%= reviewForm.author %>">
+          </label>
+          <label>
+            Оценка, от <%= limits.MIN_RATING %> до <%= limits.MAX_RATING %>
+            <input name="rating" type="text" inputmode="numeric"
+              maxlength="<%= String(limits.MAX_RATING).length %>" autocomplete="off" data-filter="digits"
+              value="<%= reviewForm.rating %>">
+          </label>
+        </div>
+        <label>
+          Текст отзыва
+          <textarea name="comment" rows="4" maxlength="<%= limits.MAX_COMMENT %>" data-filter="comment"><%= reviewForm.comment %></textarea>
+        </label>
+        <button class="btn" type="submit" data-idle="Оставить отзыв">Оставить отзыв</button>
+      </form>
+    </section>
+  <% } else { %>
+    <p class="hint">Чтобы назначить консультацию или оставить отзыв, <a href="/login">войдите</a>.</p>
   <% } %>
 
   <p><a class="btn" href="/">Ко всем врачам</a></p>

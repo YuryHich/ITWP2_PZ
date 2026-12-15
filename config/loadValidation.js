@@ -20,6 +20,7 @@ const DEFAULTS = Object.freeze({
   MAX_COMMENT: 2000,
   MIN_RATING: 1,
   MAX_RATING: 5,
+  BOOKING_DAYS_AHEAD: 365,
   PAGE_MAX: 10000,
   LIMIT_MAX: 50,
   QUERY_Q_MAX: 80,
@@ -58,7 +59,7 @@ function getValidation() {
   try {
     return parseFile(fs.readFileSync(FILE, 'utf8'));
   } catch (err) {
-    writeError(`[config] не удалось прочитать validation.txt: ${err.message}`);
+    writeError('[config] не удалось прочитать validation.txt.');
     return { ...DEFAULTS };
   }
 }
