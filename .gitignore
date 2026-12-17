@@ -5,6 +5,9 @@ client/dist/
 *.log
 .DS_Store
 data/store.json
+data/users.json
 data/*.tmp
+pzV22/
+pzV22.zip
 logs/*
 !logs/.gitkeep
